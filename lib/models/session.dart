@@ -18,20 +18,20 @@ class Session {
   });
 
   Map<String, Object?> toMap() => {
-        if (id != null) 'id': id,
-        'book_id': bookId,
-        'page': page,
-        'page_text': pageText,
-        'note': note,
-        'created_at': createdAt.millisecondsSinceEpoch,
-      };
+    if (id != null) 'id': id,
+    'book_id': bookId,
+    'page': page,
+    'page_text': pageText,
+    'note': note,
+    'created_at': createdAt.millisecondsSinceEpoch,
+  };
 
   factory Session.fromMap(Map<String, Object?> m) => Session(
-        id: m['id'] as int,
-        bookId: m['book_id'] as int,
-        page: m['page'] as int,
-        pageText: m['page_text'] as String,
-        note: m['note'] as String?,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
-      );
+    id: m['id'] as int,
+    bookId: m['book_id'] as int,
+    page: m['page'] as int,
+    pageText: m['page_text'] as String,
+    note: m['note'] as String?,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
+  );
 }

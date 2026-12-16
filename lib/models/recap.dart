@@ -16,18 +16,18 @@ class Recap {
   });
 
   Map<String, Object?> toMap() => {
-        'book_id': bookId,
-        'recap_text': recapText,
-        'question': question,
-        'answer': answer,
-        'created_at': createdAt.millisecondsSinceEpoch,
-      };
+    'book_id': bookId,
+    'recap_text': recapText,
+    'question': question,
+    'answer': answer,
+    'created_at': createdAt.millisecondsSinceEpoch,
+  };
 
   factory Recap.fromMap(Map<String, Object?> m) => Recap(
-        bookId: m['book_id'] as int,
-        recapText: m['recap_text'] as String,
-        question: m['question'] as String,
-        answer: m['answer'] as String,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
-      );
+    bookId: m['book_id'] as int,
+    recapText: m['recap_text'] as String,
+    question: m['question'] as String,
+    answer: m['answer'] as String,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
+  );
 }

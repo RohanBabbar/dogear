@@ -63,7 +63,8 @@ class AppDatabase {
         created_at INTEGER NOT NULL
       )''');
     await db.execute(
-        'CREATE INDEX idx_sessions_book ON sessions(book_id, created_at)');
+      'CREATE INDEX idx_sessions_book ON sessions(book_id, created_at)',
+    );
     // Created now (used on Day 2) so no migration is needed later.
     // book_id is the primary key: only the latest recap per book is kept.
     await db.execute('''
@@ -94,8 +95,12 @@ class AppDatabase {
   }
 
   static Future<String> deviceId() async {
-    final rows = await instance.query('app_meta',
-        where: 'key = ?', whereArgs: ['device_id'], limit: 1);
+    final rows = await instance.query(
+      'app_meta',
+      where: 'key = ?',
+      whereArgs: ['device_id'],
+      limit: 1,
+    );
     return rows.first['value'] as String;
   }
 }

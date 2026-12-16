@@ -23,7 +23,7 @@ class BookProgress extends StatelessWidget {
           book.status == BookStatus.finished
               ? 'Finished · ${book.totalPages} pages'
               : 'p. ${book.currentPage} / ${book.totalPages}'
-                  ' · ${(book.progress * 100).round()}%',
+                    ' · ${(book.progress * 100).round()}%',
           style: textTheme.bodySmall,
         ),
       ],

@@ -31,14 +31,23 @@ class BookRepository {
   }
 
   Future<Book?> getById(int id) async {
-    final rows =
-        await _db.query('books', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await _db.query(
+      'books',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
     return rows.isEmpty ? null : Book.fromMap(rows.first);
   }
 
   Future<bool> isbnExists(String isbn) async {
-    final rows = await _db.query('books',
-        columns: ['id'], where: 'isbn = ?', whereArgs: [isbn], limit: 1);
+    final rows = await _db.query(
+      'books',
+      columns: ['id'],
+      where: 'isbn = ?',
+      whereArgs: [isbn],
+      limit: 1,
+    );
     return rows.isNotEmpty;
   }
 
@@ -55,8 +64,12 @@ class BookRepository {
   }
 
   Future<void> update(Book book) async {
-    await _db.update('books', book.toMap(),
-        where: 'id = ?', whereArgs: [book.id]);
+    await _db.update(
+      'books',
+      book.toMap(),
+      where: 'id = ?',
+      whereArgs: [book.id],
+    );
   }
 
   /// Sessions and recap are removed too (ON DELETE CASCADE).

@@ -55,26 +55,26 @@ class Book {
   /// Column names match the `books` table in app_database.dart.
   /// Dates are stored as milliseconds since epoch (SQLite has no date type).
   Map<String, Object?> toMap() => {
-        if (id != null) 'id': id,
-        'isbn': isbn,
-        'title': title,
-        'author': author,
-        'cover_url': coverUrl,
-        'total_pages': totalPages,
-        'current_page': currentPage,
-        'status': status.name,
-        'added_at': addedAt.millisecondsSinceEpoch,
-      };
+    if (id != null) 'id': id,
+    'isbn': isbn,
+    'title': title,
+    'author': author,
+    'cover_url': coverUrl,
+    'total_pages': totalPages,
+    'current_page': currentPage,
+    'status': status.name,
+    'added_at': addedAt.millisecondsSinceEpoch,
+  };
 
   factory Book.fromMap(Map<String, Object?> m) => Book(
-        id: m['id'] as int,
-        isbn: m['isbn'] as String?,
-        title: m['title'] as String,
-        author: m['author'] as String,
-        coverUrl: m['cover_url'] as String?,
-        totalPages: m['total_pages'] as int,
-        currentPage: m['current_page'] as int,
-        status: BookStatus.values.byName(m['status'] as String),
-        addedAt: DateTime.fromMillisecondsSinceEpoch(m['added_at'] as int),
-      );
+    id: m['id'] as int,
+    isbn: m['isbn'] as String?,
+    title: m['title'] as String,
+    author: m['author'] as String,
+    coverUrl: m['cover_url'] as String?,
+    totalPages: m['total_pages'] as int,
+    currentPage: m['current_page'] as int,
+    status: BookStatus.values.byName(m['status'] as String),
+    addedAt: DateTime.fromMillisecondsSinceEpoch(m['added_at'] as int),
+  );
 }

@@ -24,9 +24,7 @@ class PageSnapApp extends StatelessWidget {
     return MaterialApp(
       title: 'PageSnap',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: _accent),
-      ),
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: _accent)),
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: _accent,

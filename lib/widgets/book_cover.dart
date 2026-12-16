@@ -29,6 +29,12 @@ class BookCover extends StatelessWidget {
                 url,
                 fit: BoxFit.cover,
                 errorBuilder: (context, _, _) => _placeholder(context),
+                // Show the placeholder until the first frame arrives, so slow
+                // networks show the title instead of an empty box.
+                frameBuilder: (context, child, frame, wasSyncLoaded) =>
+                    (frame == null && !wasSyncLoaded)
+                    ? _placeholder(context)
+                    : child,
               ),
       ),
     );

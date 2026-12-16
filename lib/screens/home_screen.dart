@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/book_repository.dart';
 import '../models/book.dart';
 import '../widgets/book_cover.dart';
+import 'scanner_screen.dart';
 import '../widgets/book_progress.dart';
 
 /// List of the user's books, most recently read first.
@@ -31,10 +32,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _addBook() async {
-    // Implemented in Step 2 (barcode scanner).
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Add book: coming in Step 2')),
-    );
+    // Scanner → (lookup) → confirm screen. Whatever happened, reload when
+    // the user comes back; cheap with a handful of books.
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ScannerScreen()));
+    await _load();
   }
 
   Future<void> _openBook(Book book) async {
@@ -50,8 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
         isbn: '9780141439518',
         title: 'Pride and Prejudice',
         author: 'Jane Austen',
-        coverUrl:
-            'https://books.google.com/books/content?id=s1gVAAAAYAAJ&printsec=frontcover&img=1&zoom=1',
+        coverUrl: 'https://books.google.com/books/content?id=s1gVAAAAYAAJ&printsec=frontcover&img=1&zoom=1',
         totalPages: 480,
         currentPage: 142,
         addedAt: now,
@@ -95,20 +96,18 @@ class _HomeScreenState extends State<HomeScreen> {
       body: list == null
           ? const Center(child: CircularProgressIndicator())
           : list.isEmpty
-              ? _emptyState(context)
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView.separated(
-                    // Bottom padding so the FAB never covers the last book.
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, i) => _BookTile(
-                      book: list[i],
-                      onTap: () => _openBook(list[i]),
-                    ),
-                  ),
-                ),
+          ? _emptyState(context)
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.separated(
+                // Bottom padding so the FAB never covers the last book.
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                itemCount: list.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, i) =>
+                    _BookTile(book: list[i], onTap: () => _openBook(list[i])),
+              ),
+            ),
     );
   }
 
@@ -120,8 +119,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.menu_book_outlined,
-                size: 72, color: Theme.of(context).colorScheme.primary),
+            Icon(
+              Icons.menu_book_outlined,
+              size: 72,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(height: 16),
             Text('No books yet', style: textTheme.headlineSmall),
             const SizedBox(height: 8),
@@ -167,14 +169,18 @@ class _BookTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(book.title,
-                        style: textTheme.titleMedium,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis),
-                    Text(book.author,
-                        style: textTheme.bodyMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      book.title,
+                      style: textTheme.titleMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      book.author,
+                      style: textTheme.bodyMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     const SizedBox(height: 12),
                     BookProgress(book: book),
                   ],
