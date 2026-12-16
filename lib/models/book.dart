@@ -26,8 +26,12 @@ class Book {
   });
 
   /// 0.0–1.0, safe against totalPages = 0 and currentPage > totalPages.
-  double get progress =>
-      totalPages <= 0 ? 0 : (currentPage / totalPages).clamp(0.0, 1.0);
+  /// A finished book is always full, even if the last snap was before the
+  /// end (people rarely snap the final page).
+  double get progress {
+    if (status == BookStatus.finished) return 1;
+    return totalPages <= 0 ? 0 : (currentPage / totalPages).clamp(0.0, 1.0);
+  }
 
   Book copyWith({
     int? id,

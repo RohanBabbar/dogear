@@ -1,13 +1,19 @@
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/book_repository.dart';
+import '../data/session_repository.dart';
 import '../models/book.dart';
+import '../models/session.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_progress.dart';
 import 'snap_confirm_screen.dart';
 
-/// One book: progress + "Snap page". (Fleshed out in Step 4.)
+enum _MenuAction { toggleFinished, editPages, delete }
+
+/// One book: cover, progress, "Snap page", recap placeholder (Day 2),
+/// session history, and the finish / edit pages / delete actions.
 class BookDetailScreen extends StatefulWidget {
   final int bookId;
   const BookDetailScreen({super.key, required this.bookId});
@@ -18,7 +24,9 @@ class BookDetailScreen extends StatefulWidget {
 
 class _BookDetailScreenState extends State<BookDetailScreen> {
   final _books = BookRepository();
+  final _sessions = SessionRepository();
   Book? _book;
+  List<Session> _history = [];
 
   @override
   void initState() {
@@ -28,8 +36,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
   Future<void> _load() async {
     final book = await _books.getById(widget.bookId);
+    final history = await _sessions.forBook(widget.bookId);
     if (!mounted) return;
-    setState(() => _book = book);
+    setState(() {
+      _book = book;
+      _history = history;
+    });
   }
 
   Future<void> _snap(ImageSource source) async {
@@ -56,6 +68,77 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     }
   }
 
+  Future<void> _onMenu(_MenuAction action) async {
+    switch (action) {
+      case _MenuAction.toggleFinished:
+        await _toggleFinished();
+      case _MenuAction.editPages:
+        await _editPageCount();
+      case _MenuAction.delete:
+        await _deleteBook();
+    }
+  }
+
+  Future<void> _toggleFinished() async {
+    final book = _book!;
+    final finishing = book.status == BookStatus.reading;
+    // currentPage is left alone: "un-finishing" then returns you to where
+    // you really were, and history stays truthful.
+    await _books.update(
+      book.copyWith(
+        status: finishing ? BookStatus.finished : BookStatus.reading,
+      ),
+    );
+    await _load();
+    _showMessage(finishing ? 'Marked as finished' : 'Back to reading');
+  }
+
+  Future<void> _editPageCount() async {
+    final book = _book!;
+    final newTotal = await showDialog<int>(
+      context: context,
+      builder: (_) => _PageCountDialog(book: book),
+    );
+    if (newTotal == null || newTotal == book.totalPages) return;
+    await _books.update(book.copyWith(totalPages: newTotal));
+    await _load();
+    _showMessage('Page count updated');
+  }
+
+  Future<void> _deleteBook() async {
+    final book = _book!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete book?'),
+        content: Text(
+          '"${book.title}" and its ${_history.length} saved '
+          '${_history.length == 1 ? 'session' : 'sessions'} will be removed. '
+          'This can\'t be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _books.delete(book.id!); // sessions + recap go too (CASCADE)
+    if (!mounted) return;
+    // Home awaits this screen and reloads, so the book disappears there.
+    Navigator.of(context).pop();
+  }
+
   void _showMessage(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -68,7 +151,32 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final book = _book;
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        actions: [
+          if (book != null)
+            PopupMenuButton<_MenuAction>(
+              onSelected: _onMenu,
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: _MenuAction.toggleFinished,
+                  child: Text(
+                    book.status == BookStatus.reading
+                        ? 'Mark as finished'
+                        : 'Mark as reading',
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: _MenuAction.editPages,
+                  child: Text('Edit page count'),
+                ),
+                const PopupMenuItem(
+                  value: _MenuAction.delete,
+                  child: Text('Delete book'),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: book == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -88,7 +196,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(book.title, style: textTheme.titleLarge),
-                          Text(book.author, style: textTheme.bodyMedium),
+                          if (book.author.isNotEmpty)
+                            Text(book.author, style: textTheme.bodyMedium),
                           const SizedBox(height: 16),
                           BookProgress(book: book),
                         ],
@@ -111,8 +220,138 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   icon: const Icon(Icons.photo_library_outlined),
                   label: const Text('Pick from gallery'),
                 ),
+                const SizedBox(height: 24),
+                // Placeholder until Day 2 wires up the Worker recap.
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined),
+                    title: const Text('Recaps coming soon'),
+                    subtitle: const Text(
+                      'A short recap of where you left off, '
+                      'built from your own snapped pages.',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text('History', style: textTheme.titleMedium),
+                const SizedBox(height: 8),
+                if (_history.isEmpty)
+                  Text(
+                    'No pages snapped yet.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  for (final s in _history) _SessionTile(session: s),
               ],
             ),
+    );
+  }
+}
+
+class _SessionTile extends StatelessWidget {
+  final Session session;
+  const _SessionTile({required this.session});
+
+  @override
+  Widget build(BuildContext context) {
+    final note = session.note;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        child: Text('${session.page}', style: const TextStyle(fontSize: 13)),
+      ),
+      title: Text('Page ${session.page}'),
+      subtitle: Text(
+        note == null || note.isEmpty
+            ? _formatDate(session.createdAt)
+            : '${_formatDate(session.createdAt)}\n$note',
+      ),
+      isThreeLine: note != null && note.isNotEmpty,
+    );
+  }
+}
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// "Today 14:05" / "Yesterday 09:30" / "3 Dec 2026, 21:10".
+/// Hand-rolled to avoid pulling in the `intl` package for one line.
+String _formatDate(DateTime d) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(d.year, d.month, d.day);
+  final time =
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  final daysAgo = today.difference(day).inDays;
+  if (daysAgo == 0) return 'Today $time';
+  if (daysAgo == 1) return 'Yesterday $time';
+  return '${d.day} ${_months[d.month - 1]} ${d.year}, $time';
+}
+
+/// Asks for a new total page count. Pops the int, or null on cancel.
+class _PageCountDialog extends StatefulWidget {
+  final Book book;
+  const _PageCountDialog({required this.book});
+
+  @override
+  State<_PageCountDialog> createState() => _PageCountDialogState();
+}
+
+class _PageCountDialogState extends State<_PageCountDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _controller = TextEditingController(
+    text: '${widget.book.totalPages}',
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, int.parse(_controller.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.book.currentPage;
+    return AlertDialog(
+      title: const Text('Edit page count'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+            labelText: 'Total pages',
+            helperText: 'The last numbered page of your copy',
+          ),
+          onFieldSubmitted: (_) => _save(),
+          validator: (v) {
+            final n = int.tryParse(v?.trim() ?? '');
+            if (n == null || n < 1) return 'Enter a number above 0';
+            if (n > 9999) return 'That seems too many pages';
+            // Below the saved page would push progress past 100%.
+            if (n < current) return "You're already on page $current";
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
     );
   }
 }

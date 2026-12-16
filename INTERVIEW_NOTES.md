@@ -88,6 +88,16 @@ BookDetail "Snap page" (camera) / "Pick from gallery"
 - Debug panel (`kDebugMode` only) shows lastPage/totalPages, picked value, every candidate with its line, and all
   OCR lines with y-coordinates, so a failed detection can be reported precisely.
 
+## Book detail screen (Step 4)
+- Shows cover/title/progress, big "Snap page" (+ gallery), a "Recaps coming soon" card (Day 2 fills it), and session history
+  (`SessionRepository.forBook`, newest first: page, "Today 14:05"-style date, note).
+- Overflow menu (⋮): **Mark as finished / reading**, **Edit page count**, **Delete book**.
+  - Finishing only flips `status`; `currentPage` is kept, so "Mark as reading" returns you to your real page.
+    `Book.progress` returns 1.0 for finished books so the bar is full (people rarely snap the last page).
+  - Page count can't go below the current page (would make progress > 100%), max 9999 (same as the add screen).
+  - Delete asks for confirmation (shows how many sessions go with it); SQLite `ON DELETE CASCADE` removes sessions + recap. Screen pops; Home reloads because it `await`s the push.
+- Dates formatted by hand (≈10 lines) instead of adding the `intl` package.
+
 ## Key decisions & trade-offs
 
 | Decision | Why | Trade-off |
