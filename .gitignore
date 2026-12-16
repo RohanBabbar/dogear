@@ -47,9 +47,26 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# --- PageSnap additions ---
-# Signing keys / local secrets (release APK signing comes later).
+# --- PageSnap additions: secrets & signing (never commit) ---
+# Android release signing (keystore + its passwords).
 *.jks
 *.keystore
-android/key.properties
+*.p12
+*.pem
+*.key
+**/key.properties
+# Environment / secret files (any folder), e.g. API keys.
 .env
+.env.*
+!.env.example
+**/secrets.dart
+**/secrets.json
+# Cloudflare Worker (Day 2): local secrets + build/cache dirs.
+# The Anthropic key lives ONLY as a Worker secret (wrangler secret put).
+.dev.vars
+.dev.vars.*
+**/.wrangler/
+**/node_modules/
+# Firebase/Google service configs (not used, but easy to add by accident).
+google-services.json
+GoogleService-Info.plist
