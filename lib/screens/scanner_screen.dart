@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -7,6 +5,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../data/book_repository.dart';
 import '../services/book_lookup_service.dart';
 import '../services/isbn.dart';
+import '../services/temp_image.dart';
 import 'confirm_book_screen.dart';
 
 /// Live barcode scanner. On a valid ISBN: duplicate check → online lookup →
@@ -108,7 +107,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
     } finally {
       // image_picker hands us a temporary copy; the gallery original is
       // untouched. Delete the copy: we never keep photos.
-      _deleteQuietly(picked.path);
+      deletePickedImage(picked.path);
     }
   }
 
@@ -122,14 +121,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  static void _deleteQuietly(String path) {
-    try {
-      File(path).deleteSync();
-    } catch (_) {
-      // Already gone or not ours to delete; nothing useful to do.
-    }
   }
 
   @override

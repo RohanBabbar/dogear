@@ -58,7 +58,10 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
   String? get _banner {
     switch (widget.lookup?.status) {
       case LookupStatus.notFound:
-        return "Couldn't find this book online. Please enter the details.";
+        // Say the barcode WAS read, so it doesn't look like a scan failure
+        // (common with local reprints that aren't in the book databases).
+        return 'Scanned ISBN ${widget.isbn}, but it isn\'t in the online '
+            'book databases. Please enter the details.';
       case LookupStatus.offline:
         return 'No internet connection. Enter the details manually.';
       case LookupStatus.found:

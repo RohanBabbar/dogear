@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/book_repository.dart';
 import '../models/book.dart';
 import '../widgets/book_cover.dart';
+import 'book_detail_screen.dart';
 import 'scanner_screen.dart';
 import '../widgets/book_progress.dart';
 
@@ -40,7 +41,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openBook(Book book) async {
-    // Book detail screen arrives in Step 4.
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => BookDetailScreen(bookId: book.id!)),
+    );
+    await _load(); // progress may have changed
   }
 
   /// Debug builds only: fill the list so the home screen can be checked

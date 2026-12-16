@@ -56,6 +56,30 @@ Home FAB → ScannerScreen ──(live camera or "Pick from gallery")──> raw
 - `services/isbn.dart` and `book_lookup_service.dart` are pure Dart and unit-tested; HTTP is faked with
   `package:http/testing.dart`'s `MockClient` (≈ Python `responses`/`requests-mock`).
 
+## Snap-a-page flow (Step 3)
+```
+BookDetail "Snap page" (camera) / "Pick from gallery"
+  → image_picker returns a temp file path
+  → SnapConfirmScreen: OcrService.read(path)  (ML Kit, on-device, Latin)
+  → deletePickedImage(path)  ← immediately after OCR, before the user even saves
+  → PageNumberDetector.detect(lines, lastPage, totalPages) → pre-fill or empty+focus
+  → Save: SessionRepository.insertAndUpdateProgress(...)  (one transaction)
+```
+**Page-number detection** (`services/page_number_detector.dart`, pure Dart, 13 unit tests):
+1. Sort OCR lines top→bottom. "Edge" = first/last line, or within the top/bottom 12% of the **text area**.
+2. Candidate = edge line that is just a number (`142`, `— 142 —`, `142.`) or a short running head (≤6 words)
+   starting/ending with one (`142  THE HOBBIT`). `Chapter 12`-style endings are skipped.
+3. Plausible = 1..totalPages (kills years like 1984 and ISBN fragments).
+4. Pick the smallest plausible in (lastPage, lastPage+80]; else the plausible one nearest lastPage
+   (handles going back). None → empty field, focused.
+- Why text area, not the whole image (small deviation from SPEC wording): phone photos include the table/facing page,
+  so the printed page rarely fills the frame; the text area tracks the actual page.
+- Input is a plain `OcrLine(text, top, bottom)` class, not ML Kit types, so tests use fake OCR without a device
+  (≈ testing a pure function with hand-written fixtures in pytest).
+- `pageText` stored = lines with whitespace collapsed, capped at 3000 chars (bounds DB size and the Day 2 prompt).
+- Debug panel (`kDebugMode` only) shows lastPage/totalPages, picked value, every candidate with its line, and all
+  OCR lines with y-coordinates, so a failed detection can be reported precisely.
+
 ## Key decisions & trade-offs
 
 | Decision | Why | Trade-off |
@@ -70,6 +94,9 @@ Home FAB → ScannerScreen ──(live camera or "Pick from gallery")──> raw
 | Debug-only "add sample books" button (`kDebugMode`) | Lets the Home screen be tested before Add book exists | Compiled out of release builds |
 | No Google Books API key (decided: keyless Google + Open Library) | Spec has no key; Open Library fallback works; nothing to configure for friends | Google's keyless daily quota is shared by everyone and was already exhausted (HTTP 429) during testing, so in practice Open Library answers most lookups. **Upgrade path if lookups start failing:** a free Google Books API key restricted (in Google Cloud Console) to Android apps with package `com.rohanbabbar.pagesnap` + our signing-cert SHA-1, sent as `&key=…`. It ships inside the APK, so restriction is what stops abuse; it is not a secret like the Anthropic key |
 | Scanner awaits the confirm screen then pops itself (not `pushReplacement`) | Home does `await push(Scanner)` then reloads; `pushReplacement` completes that await when Confirm *opens*, so Home reloaded before the save | Slightly more code than `pushReplacement` |
+| Delete the photo right after OCR (not only on save) | Also covers the user backing out; nothing needs the image after OCR | If the user wants to retry they must re-snap (fine) |
+| No `maxWidth`/`maxHeight` on `pickImage` | Resizing makes image_picker keep an extra full-size copy we can't see (found by inspecting the app cache). ML Kit downsamples internally anyway | Slightly slower OCR on huge photos |
+| Page lower than last time is allowed (hint, not error) | Re-reading / jumping back is legitimate | A misread low number could slip through; the hint makes it visible |
 | `minSdk = 24` (Android 7.0) | Highest requirement among plugins (`image_picker_android`) | Excludes very old phones (negligible) |
 
 ## Dev/test setup
@@ -96,3 +123,28 @@ Home FAB → ScannerScreen ──(live camera or "Pick from gallery")──> raw
 - **Home didn't show a newly added book** until restart: see `pushReplacement` row above.
 - Covers showed an empty box while loading on slow networks → `Image.network(frameBuilder: …)` shows the title placeholder until loaded.
 - Gallery picks: `image_picker` returns a temp *copy*; we delete it after decoding (never keep photos). Original in gallery untouched.
+- **Photos left in app cache** (found by listing `cache/` via `adb shell run-as`): (a) image_picker copies gallery picks into
+  `cache/<uuid>/` folders, so deleting the file left empty folders; (b) with `maxWidth` set it returns a *scaled* copy and keeps
+  the full-size original. Fix: `services/temp_image.dart → deletePickedImage()` deletes the file and its UUID folder; no resize.
+  Verified the cache is empty after save, after backing out, and after barcode picks.
+- **Camera permission**: we declare CAMERA (needed by the barcode scanner), and Android then requires it for the camera intent
+  too. image_picker requests it itself; on "Don't allow" we show "Couldn't open the camera. Try Pick from gallery".
+- **Generating OCR test pages without PIL**: rendered fake book pages with a small Swift/AppKit script (text + header/footer page
+  numbers + years/chapter refs in the body); saved in `test_assets/page_*.jpg`.
+- **Gotcha when checking release strings**: Dart AOT stores strings containing non-Latin-1 characters (e.g. `…`) as UTF-16, so
+  `strings | grep` misses them. Always compare against an ASCII control string from the same screen.
+- **Real iPhone photos "failed"** (investigated with a temporary debug-only logcat dump of OCR geometry + all barcode formats):
+  - EXIF orientation: iPhone photos are stored sideways with `Orientation = 6`; ML Kit's `InputImage.fromFilePath` and
+    mobile_scanner's `analyzeImage` both honour it (text read upright, y-coords span the upright 5712-px height). Not the bug.
+  - HEIC: the original `.HEIC` decodes fine on Android (API 28+) and gives the same result as the JPG. Not the bug.
+  - Resize: already removed in Step 3 (and the barcode path never resized). Not the bug.
+  - **Barcode**: decoded correctly (`ean13:9788172345136`). The *lookup* failed: the Indian reprint isn't in Open Library and
+    Google was rate-limited. App already fell back to the form with ISBN pre-filled; the banner now says
+    "Scanned ISBN …, but it isn't in the online book databases" so it no longer looks like a scan failure.
+  - **Page number**: OCR read the serif "117" as `II7`. Fix: `_asNumber()` maps `I l |`→1 and `O o`→0 inside 1–4-char tokens
+    **only if the token already contains a real digit**, so the word "I" never becomes page 1. 4 new unit tests (28 total).
+  - Two-page spread with a hand (p. 66) already worked: the number was the bottom-most line.
+  - Debug panel now shows each line's x position (which page of a spread it came from).
+- Known minor: a cancelled *camera* snap leaves a **0-byte** placeholder file in `cache/` (image_picker pre-creates the target
+  file for the camera app and never returns its path on cancel). No photo data; Android may clear app cache anyway. A startup
+  sweep would need `path_provider`; not worth a dependency for v1.
