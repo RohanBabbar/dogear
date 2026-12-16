@@ -1,6 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-void main() {
+import 'data/app_database.dart';
+import 'screens/home_screen.dart';
+
+Future<void> main() async {
+  // Required before using plugins (sqflite) ahead of runApp().
+  WidgetsFlutterBinding.ensureInitialized();
+  // Open the DB (and create the device id on first launch) before any
+  // screen tries to read from it.
+  await AppDatabase.open();
   runApp(const PageSnapApp());
 }
 
@@ -26,9 +34,7 @@ class PageSnapApp extends StatelessWidget {
         ),
       ),
       themeMode: ThemeMode.system,
-      home: const Scaffold(
-        body: Center(child: Text('PageSnap — Step 0 OK')),
-      ),
+      home: const HomeScreen(),
     );
   }
 }
