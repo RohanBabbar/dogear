@@ -56,6 +56,14 @@ Home FAB → ScannerScreen ──(live camera or "Pick from gallery")──> raw
 - `services/isbn.dart` and `book_lookup_service.dart` are pure Dart and unit-tested; HTTP is faked with
   `package:http/testing.dart`'s `MockClient` (≈ Python `responses`/`requests-mock`).
 
+### Search by title (added after Step 2)
+- Add book screen has "Search by title" → `TitleSearchScreen`: Open Library `search.json?q=<text>` (cover, title, author, year).
+  Tap a hit → `ConfirmBookScreen` prefilled (title, author, median page count, cover). "Can't find it? Enter manually" is always shown.
+- Also offered in the "ISBN not found" banner on the confirm screen; the scanned ISBN is **kept** and only the other fields are filled.
+- Why `q=` not `title=`: `title=` ranks oddly (obscure editions first, and "metamorphosis kafka" finds nothing); `q=` matches title+author and ranks by popularity.
+- Search hits carry no ISBN (a work has many editions), so ISBN stays empty unless it came from a scan; duplicates are then only caught by ISBN, not title.
+- Typing is debounced (600 ms, ≥3 chars) and stale replies are dropped via an increasing request id (like ignoring an old asyncio task's result).
+
 ## Snap-a-page flow (Step 3)
 ```
 BookDetail "Snap page" (camera) / "Pick from gallery"
@@ -106,6 +114,9 @@ BookDetail "Snap page" (camera) / "Pick from gallery"
   Instead: convert HEIC → JPG on the Mac (`sips -s format jpeg in.HEIC --out out.jpg`), `adb push out.jpg /sdcard/Pictures/`,
   then trigger a media scan (`adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/out.jpg`).
 - Generated EAN-13 test barcodes live in `test_assets/`. Verified with a real iPhone photo of a Penguin back cover (ISBN 9789815204230).
+
+- Git remote uses SSH (`git@github.com:RohanBabbar/dogear.git`, ed25519 key) because the `gh` CLI wasn't usable.
+- `.gitignore` blocks secrets/signing: `*.jks`, `*.keystore`, `key.properties`, `.env*` (except `.env.example`), `.dev.vars` (Cloudflare Worker secrets, Day 2), `secrets.*`, `google-services.json`. The Anthropic key will only ever be a Worker secret, never in the repo or APK.
 
 ## Problems hit & fixes
 - **Flutter not installed on dev machine** → installed via `brew install --cask flutter` and `android-studio`. First download failed with `curl: (56) Connection reset by peer`; a plain retry worked.

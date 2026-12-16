@@ -7,6 +7,7 @@ import '../services/book_lookup_service.dart';
 import '../services/isbn.dart';
 import '../services/temp_image.dart';
 import 'confirm_book_screen.dart';
+import 'title_search_screen.dart';
 
 /// Live barcode scanner. On a valid ISBN: duplicate check → online lookup →
 /// replaces itself with the confirm screen. Also offers "Pick from gallery"
@@ -111,6 +112,26 @@ class _ScannerScreenState extends State<ScannerScreen> {
     }
   }
 
+  /// Title search → confirm screen pre-filled (no ISBN: a title matches
+  /// many editions, and a wrong ISBN would break the duplicate check).
+  Future<void> _searchByTitle() async {
+    await _controller.stop(); // free the camera while searching
+    if (!mounted) return;
+    final choice = await Navigator.of(context).push<TitleSearchChoice>(
+      MaterialPageRoute(builder: (_) => const TitleSearchScreen()),
+    );
+    if (choice == null) {
+      // Back from search: return to scanning.
+      if (mounted) await _controller.start();
+      return;
+    }
+    final info = choice.info;
+    await _openConfirm(
+      null,
+      info == null ? null : LookupResult(LookupStatus.found, info),
+    );
+  }
+
   Future<void> _enterManually() async {
     await _controller.stop(); // free the camera while the form is open
     await _openConfirm(null, null);
@@ -127,7 +148,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan barcode')),
+      appBar: AppBar(title: const Text('Add book')),
       body: Column(
         children: [
           Expanded(
@@ -183,6 +204,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     'Point the camera at the barcode on the back cover.',
                   ),
                   const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _busy ? null : _searchByTitle,
+                      icon: const Icon(Icons.search),
+                      label: const Text('Search by title'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(

@@ -6,6 +6,7 @@ import '../models/book.dart';
 import '../services/book_lookup_service.dart';
 import '../services/isbn.dart';
 import '../widgets/book_cover.dart';
+import 'title_search_screen.dart';
 
 /// Review/edit book details before saving. Used for both scanned books
 /// (pre-filled from the lookup) and manual entry (everything empty).
@@ -31,9 +32,13 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
   late final TextEditingController _isbn;
   String? _coverUrl;
   bool _saving = false;
+  // Page count came from an online source (lookup or title search), so we
+  // ask the user to check it rather than highlighting an empty field.
+  late bool _pagesFetched;
+  // Fields were filled from a title search after a failed ISBN lookup.
+  bool _filledFromSearch = false;
 
   BookInfo? get _info => widget.lookup?.info;
-  bool get _pagesFetched => _info?.totalPages != null;
 
   @override
   void initState() {
@@ -43,6 +48,7 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
     _pages = TextEditingController(text: _info?.totalPages?.toString() ?? '');
     _isbn = TextEditingController(text: widget.isbn ?? '');
     _coverUrl = _info?.coverUrl;
+    _pagesFetched = _info?.totalPages != null;
   }
 
   @override
@@ -56,18 +62,41 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
 
   /// Explains why fields are empty, if they are.
   String? get _banner {
+    if (_filledFromSearch) return null;
     switch (widget.lookup?.status) {
       case LookupStatus.notFound:
         // Say the barcode WAS read, so it doesn't look like a scan failure
         // (common with local reprints that aren't in the book databases).
         return 'Scanned ISBN ${widget.isbn}, but it isn\'t in the online '
-            'book databases. Please enter the details.';
+            'book databases. Search by title, or enter the details.';
       case LookupStatus.offline:
         return 'No internet connection. Enter the details manually.';
       case LookupStatus.found:
       case null:
         return null;
     }
+  }
+
+  /// ISBN not found → search by title; a picked match fills the form but
+  /// keeps the scanned ISBN (it's the user's actual edition).
+  Future<void> _searchByTitle() async {
+    final choice = await Navigator.of(context).push<TitleSearchChoice>(
+      MaterialPageRoute(
+        builder: (_) => TitleSearchScreen(initialQuery: _title.text.trim()),
+      ),
+    );
+    final info = choice?.info;
+    if (info == null || !mounted) return; // back, or chose manual entry
+    setState(() {
+      _filledFromSearch = true;
+      _title.text = info.title ?? _title.text;
+      _author.text = info.author ?? _author.text;
+      if (info.totalPages != null) {
+        _pages.text = '${info.totalPages}';
+        _pagesFetched = true;
+      }
+      _coverUrl = info.coverUrl ?? _coverUrl;
+    });
   }
 
   Future<void> _save() async {
@@ -112,9 +141,23 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
                 color: scheme.secondaryContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text(
-                    banner,
-                    style: TextStyle(color: scheme.onSecondaryContainer),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        banner,
+                        style: TextStyle(color: scheme.onSecondaryContainer),
+                      ),
+                      if (widget.lookup?.status == LookupStatus.notFound)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: _searchByTitle,
+                            icon: const Icon(Icons.search),
+                            label: const Text('Search by title'),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

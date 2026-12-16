@@ -33,6 +33,19 @@ class LookupResult {
   const LookupResult(this.status, [this.info]);
 }
 
+/// One Open Library title-search match.
+class SearchHit {
+  final BookInfo info;
+  final int? year; // first publication year, shown to tell editions apart
+  const SearchHit(this.info, this.year);
+}
+
+class SearchResult {
+  final LookupStatus status;
+  final List<SearchHit> hits; // empty unless status == found
+  const SearchResult(this.status, [this.hits = const []]);
+}
+
 /// Looks up an ISBN on Google Books, falling back to Open Library.
 /// The ONLY network calls the app makes on Day 1.
 class BookLookupService {
@@ -78,6 +91,62 @@ class BookLookupService {
     // UI can say "no internet" rather than "book not found".
     if (offlineErrors == 2) return const LookupResult(LookupStatus.offline);
     return const LookupResult(LookupStatus.notFound);
+  }
+
+  /// Title search on Open Library (no key needed). Used when a book has no
+  /// barcode, or its ISBN isn't in any database (common for local reprints).
+  Future<SearchResult> searchByTitle(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return const SearchResult(LookupStatus.notFound);
+    final uri = Uri.https('openlibrary.org', '/search.json', {
+      // General `q` search ranks far better than `title=` (tested: for
+      // "metamorphosis", title= put Kafka 3rd) and also matches authors,
+      // so "metamorphosis kafka" works. Classics may come back under their
+      // original title (e.g. "Die Verwandlung"); the title stays editable.
+      'q': q,
+      // Only the fields we show: keeps the response small (the default
+      // includes every ISBN of every edition).
+      'fields':
+          'title,subtitle,author_name,first_publish_year,cover_i,'
+          'number_of_pages_median',
+      'limit': '20',
+    });
+    final Map<String, dynamic>? json;
+    try {
+      json = await _getJson(uri);
+    } on _NetworkError {
+      return const SearchResult(LookupStatus.offline);
+    }
+    final docs = (json?['docs'] as List?) ?? [];
+    final hits = <SearchHit>[];
+    for (final d in docs.cast<Map>()) {
+      final title = _joinTitle(d['title'] as String?, d['subtitle'] as String?);
+      if (title == null) continue;
+      final authors = (d['author_name'] as List?)?.cast<String>();
+      final coverId = d['cover_i'] as int?;
+      final pages = d['number_of_pages_median'] as int?;
+      hits.add(
+        SearchHit(
+          BookInfo(
+            title: title,
+            author: (authors == null || authors.isEmpty)
+                ? null
+                // Some entries list translators/editors too; first 2 is enough.
+                : authors.take(2).join(', '),
+            coverUrl: coverId == null
+                ? null
+                : 'https://covers.openlibrary.org/b/id/$coverId-M.jpg',
+            // Median across editions: a good guess, but the confirm screen
+            // still asks the user to check their own copy.
+            totalPages: (pages != null && pages > 0) ? pages : null,
+          ),
+          d['first_publish_year'] as int?,
+        ),
+      );
+    }
+    return hits.isEmpty
+        ? const SearchResult(LookupStatus.notFound)
+        : SearchResult(LookupStatus.found, hits);
   }
 
   Future<Map<String, dynamic>?> _getJson(Uri uri) async {

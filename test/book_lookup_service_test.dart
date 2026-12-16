@@ -100,4 +100,73 @@ void main() {
     );
     expect((await s.lookup(isbn)).status, LookupStatus.offline);
   });
+
+  group('searchByTitle', () {
+    test('parses Open Library results', () async {
+      Uri? called;
+      final s = BookLookupService(
+        client: MockClient((req) async {
+          called = req.url;
+          return http.Response(
+            jsonEncode({
+              'docs': [
+                {
+                  'title': 'The Metamorphosis',
+                  'author_name': ['Franz Kafka', 'Translator A', 'Editor B'],
+                  'first_publish_year': 1915,
+                  'cover_i': 12345,
+                  'number_of_pages_median': 70,
+                },
+                {'title': 'Metamorphosis and Other Stories'}, // sparse entry
+                {
+                  'author_name': ['No Title'],
+                }, // skipped: no title
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      final r = await s.searchByTitle(' metamorphosis ');
+      expect(called!.queryParameters['q'], 'metamorphosis');
+      expect(r.status, LookupStatus.found);
+      expect(r.hits, hasLength(2));
+      final first = r.hits.first;
+      expect(first.info.title, 'The Metamorphosis');
+      expect(first.info.author, 'Franz Kafka, Translator A');
+      expect(
+        first.info.coverUrl,
+        'https://covers.openlibrary.org/b/id/12345-M.jpg',
+      );
+      expect(first.info.totalPages, 70);
+      expect(first.year, 1915);
+      expect(r.hits[1].info.author, isNull);
+    });
+
+    test('no results', () async {
+      final s = BookLookupService(
+        client: MockClient((_) async => http.Response('{"docs":[]}', 200)),
+      );
+      expect((await s.searchByTitle('zzzz')).status, LookupStatus.notFound);
+    });
+
+    test('offline', () async {
+      final s = BookLookupService(
+        client: MockClient((_) async => throw const SocketException('x')),
+      );
+      expect((await s.searchByTitle('dune')).status, LookupStatus.offline);
+    });
+
+    test('empty query does no request', () async {
+      var calls = 0;
+      final s = BookLookupService(
+        client: MockClient((_) async {
+          calls++;
+          return http.Response('{}', 200);
+        }),
+      );
+      expect((await s.searchByTitle('  ')).status, LookupStatus.notFound);
+      expect(calls, 0);
+    });
+  });
 }
