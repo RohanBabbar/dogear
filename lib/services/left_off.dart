@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// "Where you left off": the last 1–2 sentences of the OCR text from the
 /// most recent snap, cleaned up. Pure Dart, on-device, no network.
 ///
@@ -15,10 +17,52 @@ class LeftOff {
   static const _shortLineFraction = 0.6;
 
   /// Returns null if nothing readable is left after cleaning.
+  ///
+  /// Also null if what's left looks unreliable: the UI then shows the note
+  /// or "p. X" instead (better nothing than garbled text).
   static String? fromPageText(String pageText) {
     final body = _bodyText(pageText);
     if (body == null) return null;
-    return _lastSentences(body);
+    final snippet = _lastSentences(body);
+    return looksReliable(snippet) ? snippet : null;
+  }
+
+  /// The old behaviour (no reliability check), for before/after comparisons.
+  @visibleForTesting
+  static String? withoutReliabilityCheck(String pageText) {
+    final body = _bodyText(pageText);
+    return body == null ? null : _lastSentences(body);
+  }
+
+  /// Fewer words than this isn't worth showing as "where you left off".
+  static const minWords = 6;
+
+  /// Share of broken-looking words above which OCR is considered garbled.
+  static const maxBrokenShare = 0.2;
+
+  static final _edgePunct = RegExp(r'^[^A-Za-z0-9À-ÿ]+|[^A-Za-z0-9À-ÿ]+$');
+
+  /// Heuristic for OCR garbage: words like "rOom", "Th3", "w", "æ".
+  static bool looksReliable(String snippet) {
+    final words = snippet
+        .split(RegExp(r'\s+'))
+        .map((w) => w.replaceAll(_edgePunct, ''))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.length < minWords) return false;
+    final broken = words.where(_looksBroken).length;
+    return broken / words.length <= maxBrokenShare;
+  }
+
+  static bool _looksBroken(String w) {
+    // Letters (incl. accented), apostrophes and inner hyphens only.
+    if (!RegExp(r"^[A-Za-zÀ-ÿ]+(['’-][A-Za-zÀ-ÿ]+)*$").hasMatch(w)) {
+      return true; // digits mixed in, stray symbols
+    }
+    if (w.length == 1) return !const {'a', 'A', 'I', 'O'}.contains(w);
+    if (!RegExp('[aeiouyAEIOUYÀ-ÿ]').hasMatch(w)) return true; // "wvhr"
+    // lower→UPPER inside a word ("oWn", "rOom"); "McCoy"-style is rare.
+    return RegExp('[a-z][A-Z]').hasMatch(w);
   }
 
   /// Keeps only lines that look like running prose, joined into one string

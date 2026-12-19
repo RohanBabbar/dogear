@@ -136,6 +136,25 @@ tap ─> PendingIntent pagesnap://book?id=N ─> MainActivity ─> HomeWidget.la
      Exception: a short line that finishes an unfinished kept line ("had access.") is a paragraph end, so it stays.
   3. Re-join `hid-` + `den` → `hidden`; split into sentences (not after Mr./Dr./St.); keep the last 1–2 (≤ 260 chars).
      If the page stops mid-sentence, show the last full sentence + the unfinished one with "…", since that's exactly where they stopped.
+- **Two-page spreads** (`lib/services/page_columns.dart`): OCR sorts lines by height, so on a photo of an open book it reads
+  straight across both pages and the text mixes (real p.66: "…hidden as he was covered in the she might come into his room
+  appreciated her playing…"). At snap time, while word positions are still known, the photo is split into columns and only the
+  column containing the saved page number is stored (`OcrResult.pageTextFor(page)`); if neither or both columns have it, the
+  bigger one wins when it's ≥3× the other (a cut-off strip of the facing page), else nothing is stored ("unreliable").
+  - Gutter search: try slanted lines x = a + b·(y − mid), slope ±0.2, 300 positions; keep the widest corridor no word box
+    crosses, with ≥5 words on ≥3 rows on each side. Lines ML Kit merged across both pages are cut using word boxes.
+  - Minimum gutter width 0.6 line heights. Measured on the real photos: the widest *straight* corridor is only ~1 line height
+    (p.66 1.01, p.117 1.13) because pages curve towards the spine; gaps between words on one page are ~0.5. My first guess
+    (1.5) rejected both real spreads, which is why the probe on real photos mattered.
+  - Started from a discarded attempt by another session (reviewed, reused with that width guard + tests).
+- **Reliability gate**: a snippet is hidden when it has < 6 words or > 20% broken-looking words (digits mixed in, no vowels,
+  "rOom"-style case). Then Book detail/widget show the note, or "You stopped on p. X." Better nothing than garbled text.
+- **Real-photo probe**: `integration_test/real_photos_test.dart` runs ML Kit on photos copied into the app's private folder on
+  the emulator, prints before/after and dumps OCR boxes, which are saved as `test/fixtures/ocr_spread_p66.jsonl` /
+  `p117.jsonl` and used by host unit tests. Gotcha: `flutter test integration_test` **uninstalls the app afterwards**, wiping its
+  data (and home-screen widget).
+- Limits: words hidden by a hand or curled into the spine are simply missing (p.66 still reads "so though about the others" for
+  "thoughtless"); geometry can't recover them. Sessions saved before this fix keep their mixed text until the next snap.
 - Computed when displayed rather than stored: no DB migration, and it works for sessions saved before the feature existed.
 - The `recaps` table stays in the schema (harmless, empty) so the AI recap can come back without a migration.
 - **Upgrade path (free AI recap):** point the existing `worker/` at a free-tier model, e.g. Google's Gemini API free tier

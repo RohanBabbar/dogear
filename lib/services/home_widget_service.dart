@@ -47,6 +47,9 @@ class HomeWidgetService {
               ? 'Snap a page to see where you left off'
               : snippet != null
               ? '“$snippet”'
+              // Unreadable text → the note line alone, or just the page.
+              : (latest.note ?? '').isEmpty
+              ? 'You stopped on p. ${latest.page}.'
               : '',
           'note': latest?.note ?? '',
           'cover_path': await CoverCache.ensure(book) ?? '',

@@ -73,4 +73,38 @@ void main() {
     expect(out, startsWith('…'));
     expect(out, endsWith('end.'));
   });
+
+  group('reliability', () {
+    test('garbled OCR → null (UI shows note or p. X)', () {
+      expect(
+        LeftOff.fromPageText(
+          'Th3 rOom w s qlte dark whn sh3 cme in, aNd tHe lmp wvs l0w.',
+        ),
+        isNull,
+      );
+    });
+
+    test('too short → null', () {
+      expect(LeftOff.looksReliable('He sighed.'), isFalse);
+    });
+
+    test('ordinary prose with one OCR slip is fine', () {
+      expect(
+        LeftOff.looksReliable(
+          'It had been mad of him to have allowed the thing to emain, even '
+          'for an hour, in a room to which any of his friends had access.',
+        ),
+        isTrue,
+      );
+    });
+
+    test("apostrophes, hyphens, I and a are words", () {
+      expect(
+        LeftOff.looksReliable(
+          "I can't say it's a well-known fact, but she'd agree.",
+        ),
+        isTrue,
+      );
+    });
+  });
 }

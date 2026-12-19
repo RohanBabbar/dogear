@@ -1,5 +1,6 @@
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
+import 'page_columns.dart';
 import 'page_number_detector.dart';
 
 class OcrResult {
@@ -11,10 +12,18 @@ class OcrResult {
 
   const OcrResult(this.rawText, this.lines);
 
-  /// What we store as Session.pageText: whitespace tidied, length capped.
-  /// The cap keeps the DB small and bounds what Day 2 sends to the recap
-  /// Worker (~5 sessions × this).
-  String get trimmedText {
+  /// Every line, top to bottom, tidied and capped (debug / "before").
+  String get trimmedText => tidyText(lines);
+
+  /// What we store as Session.pageText: the text of the page the user saved
+  /// ([page]). On a two-page spread only that page's column, top to bottom;
+  /// empty when the columns can't be told apart (see PageColumns), so
+  /// "where you left off" falls back to the note instead of mixed text.
+  String pageTextFor(int? page) =>
+      tidyText(PageColumns.select(lines, page: page).lines);
+
+  /// Whitespace tidied, length capped (keeps the DB small).
+  static String tidyText(List<OcrLine> lines) {
     final tidy = lines
         .map((l) => l.text.replaceAll(RegExp(r'\s+'), ' ').trim())
         .where((t) => t.isNotEmpty)
@@ -46,6 +55,16 @@ class OcrService {
             bottom: line.boundingBox.bottom,
             left: line.boundingBox.left,
             right: line.boundingBox.right,
+            words: [
+              for (final e in line.elements)
+                OcrWord(
+                  e.text,
+                  left: e.boundingBox.left,
+                  top: e.boundingBox.top,
+                  right: e.boundingBox.right,
+                  bottom: e.boundingBox.bottom,
+                ),
+            ],
           ),
     ];
     // ML Kit returns blocks roughly but not strictly top-to-bottom.

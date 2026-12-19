@@ -47,10 +47,12 @@ Free side project, shared with friends. No accounts, no ads, no analytics.
 
 ## Where you left off (on-device)
 - Source: the most recent session's stored OCR text + its note. Computed when shown (Book detail, widget); nothing extra stored.
+- Two-page photos: at snap time the OCR words are split into columns at the gutter and only the column with the saved page number
+  is stored as the session's text (if that can't be decided, no text is stored).
 - Cleaning: drop page numbers, ALL-CAPS running headers, symbol junk, and lines much shorter than a typical body line (cut-off
   fragments from the facing page of a spread); re-join hyphenated line breaks.
 - Output: the last 1–2 sentences (≤ 260 chars). If the page stops mid-sentence, the last full sentence + the unfinished one with "…".
-  If nothing readable remains: show the note only, or "Couldn't read the text on your last snap."
+  If nothing readable remains or it looks garbled (< 6 words, > 20% broken words): show the note only, or "You stopped on p. X."
 
 ## Recap (deferred)
 Originally: after each session, a Cloudflare Worker would call an LLM for a ≤25-word recap + recall question, built only from the user's

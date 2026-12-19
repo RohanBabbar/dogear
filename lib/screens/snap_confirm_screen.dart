@@ -110,7 +110,9 @@ class _SnapConfirmScreenState extends State<SnapConfirmScreen> {
       Session(
         bookId: _book.id!,
         page: int.parse(_page.text.trim()),
-        pageText: _result?.trimmedText ?? '',
+        // Only the saved page's text: on a two-page spread, the column with
+        // the page number (see PageColumns).
+        pageText: _result?.pageTextFor(int.parse(_page.text.trim())) ?? '',
         note: note.isEmpty ? null : note,
         createdAt: DateTime.now(),
       ),

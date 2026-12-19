@@ -6,20 +6,43 @@ library;
 
 /// One line of OCR text with its vertical position in the image (pixels,
 /// y grows downward). Built from ML Kit's TextLine in ocr_service.dart.
+/// One OCR word with its box (ML Kit "element"). Lets a line that OCR merged
+/// across both pages of a spread be cut at the gutter (see PageColumns).
+class OcrWord {
+  final String text;
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+  const OcrWord(
+    this.text, {
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  double get centerY => (top + bottom) / 2;
+}
+
 class OcrLine {
   final String text;
   final double top;
   final double bottom;
-  // Horizontal position: only shown in the debug panel (tells which page of a
-  // two-page spread a line came from). Not used by the detection rules.
+  // Horizontal position: used to split two-page spreads into columns
+  // (PageColumns) and shown in the debug panel.
   final double left;
   final double right;
+
+  /// Word boxes; may be empty (tests, or OCR without element boxes).
+  final List<OcrWord> words;
   const OcrLine(
     this.text, {
     required this.top,
     required this.bottom,
     this.left = 0,
     this.right = 0,
+    this.words = const [],
   });
 
   double get centerY => (top + bottom) / 2;

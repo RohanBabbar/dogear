@@ -27,19 +27,25 @@ class LeftOffCard extends StatelessWidget {
     } else {
       final snippet = LeftOff.fromPageText(s.pageText);
       final note = s.note;
+      final hasNote = note != null && note.isNotEmpty;
+      // Unreadable text: show the note alone, or just the page. Garbled
+      // OCR would be worse than nothing.
       body = [
-        Text(
-          snippet != null
-              ? '“$snippet”'
-              : "Couldn't read the text on your last snap.",
-          style: snippet != null
-              ? theme.textTheme.bodyLarge?.copyWith(fontStyle: FontStyle.italic)
-              : theme.textTheme.bodyMedium?.copyWith(color: muted),
-        ),
-        if (note != null && note.isNotEmpty) ...[
-          const SizedBox(height: 8),
+        if (snippet != null)
+          Text(
+            '“$snippet”',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        if (snippet != null && hasNote) const SizedBox(height: 8),
+        if (hasNote)
           Text('Your note: $note', style: theme.textTheme.bodyMedium),
-        ],
+        if (snippet == null && !hasNote)
+          Text(
+            'You stopped on p. ${s.page}.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
       ];
     }
 
