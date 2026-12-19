@@ -1,6 +1,6 @@
 # PageSnap — spec
 
-A small Flutter app for people who read physical books. Snap a photo of the page you stopped on: the app reads the page number, updates your progress, and a home-screen widget shows a one-line recap of where you left off.
+A small Flutter app for people who read physical books. Snap a photo of the page you stopped on: the app reads the page number, updates your progress, and a home-screen widget shows where you left off (the last lines you read, plus your note).
 
 Free side project, shared with friends. No accounts, no ads, no analytics.
 
@@ -8,8 +8,9 @@ Free side project, shared with friends. No accounts, no ads, no analytics.
 - Add a book by scanning its barcode.
 - Log progress by photographing the current page (no typing in the normal case).
 - Optional short note per session ("the twist was…").
-- AI recap + one recall question, built ONLY from the user's own captured page text and notes.
-- Android home-screen widget: cover, title, progress bar, latest recap.
+- "Where you left off": the last 1–2 sentences of the most recent snapped page (cleaned OCR text) plus the user's note. Computed on the device, no network.
+- ~~AI recap + recall question~~: deferred (cost). See "Recap (deferred)" below.
+- Android home-screen widget: cover, title, progress bar, "where you left off".
 - Shareable with friends as an APK / Play internal testing.
 
 ## Non-goals (v1)
@@ -25,18 +26,18 @@ Free side project, shared with friends. No accounts, no ads, no analytics.
 - Storage: `sqflite` or `drift`, all data local.
 - Widget: `home_widget` + a native Android widget layout.
 - Book metadata: Google Books API (`/volumes?q=isbn:<isbn>`), fallback Open Library; manual entry if both fail.
-- Recap backend: one Cloudflare Worker (free tier) that holds the Anthropic API key. The app never contains the key.
+- Recap backend (deferred, not used by the app): `worker/` holds a Cloudflare Worker that would hold an LLM API key. The app never contains a key and makes no recap calls.
 
 ## Data model
 - Book: id, isbn, title, author, coverUrl, totalPages, currentPage, status (reading/finished), addedAt
 - Session: id, bookId, page, pageText (OCR, trimmed), note (nullable), createdAt
-- Recap: bookId, recapText, question, answer, createdAt (latest one per book is enough)
+- Recap: bookId, recapText, question, answer, createdAt (table exists for the deferred AI recap; unused)
 - Device id: random UUID generated on first launch, stored locally (used only for rate limiting).
 
 ## Screens
 1. Home: list of books (cover, title, progress %). FAB: "Add book".
 2. Add book: barcode scanner → fetched details → confirm. Manual entry fallback.
-3. Book detail: big "Snap page" button, progress, latest recap/question (tap to reveal answer), session history.
+3. Book detail: big "Snap page" button, progress, "Where you left off" card, session history; menu: mark finished, edit page count, delete.
 4. Snap flow: camera → OCR → detected page number shown in an editable field (pre-filled) → optional note → Save.
 
 ## Page number detection
@@ -44,24 +45,28 @@ Free side project, shared with friends. No accounts, no ads, no analytics.
 - Prefer the candidate closest to (lastPage, lastPage + 80] and ≤ totalPages.
 - If none is plausible, leave the field empty and focus it. User can always edit.
 
-## Recap
-- Trigger after saving a session (and when the user taps "Refresh recap").
-- App sends to Worker: deviceId, book title + author, last ~5 sessions (page, pageText, note).
-- Worker calls the Anthropic Messages API (model: a small, cheap one, e.g. `claude-haiku-5-5`) and returns JSON `{recap, question, answer}`.
-- Prompt rules: use ONLY the provided text and notes; do not use outside knowledge of the book; no spoilers; recap ≤ 25 words; question answerable from the provided text.
-- Worker rate-limits: max 3 recaps per deviceId per day (Cloudflare KV). Returns a friendly error when exceeded.
-- App handles offline/errors gracefully: progress still saves, recap just doesn't update.
+## Where you left off (on-device)
+- Source: the most recent session's stored OCR text + its note. Computed when shown (Book detail, widget); nothing extra stored.
+- Cleaning: drop page numbers, ALL-CAPS running headers, symbol junk, and lines much shorter than a typical body line (cut-off
+  fragments from the facing page of a spread); re-join hyphenated line breaks.
+- Output: the last 1–2 sentences (≤ 260 chars). If the page stops mid-sentence, the last full sentence + the unfinished one with "…".
+  If nothing readable remains: show the note only, or "Couldn't read the text on your last snap."
+
+## Recap (deferred)
+Originally: after each session, a Cloudflare Worker would call an LLM for a ≤25-word recap + recall question, built only from the user's
+captured text, rate-limited to 3/device/day. Built in `worker/` but not deployed with a key and not called by the app, to keep the
+project free to run. Possible later: a free-tier model (e.g. Gemini) behind the same Worker.
 
 ## Widget
-- Shows the most recently read book: cover (or title placeholder), progress bar + "p. 142 / 380", latest recap (or "Snap a page to get a recap").
+- Shows the most recently read book: cover (or title placeholder), progress bar + "p. 142 / 380", where you left off (or "Snap a page to see where you left off").
 - Tapping opens that book's detail screen.
-- Updates whenever a session or recap is saved.
+- Updates whenever a session is saved or a book changes.
 
 ## Sharing with friends
 - Build a release APK; later, Play Console internal testing.
-- Worker URL in a config file; API key only as a Worker secret.
+- No keys or backend needed: the only network calls are the book lookup (Google Books / Open Library) and cover downloads.
 
 ## Done means
-- On a real Android phone: add a real book by barcode, snap 3 pages over a "session", see progress and a sensible recap on the widget.
+- On a real Android phone: add a real book by barcode, snap 3 pages over a "session", see progress and a sensible "where you left off" on the widget.
 - Works in dim light on a curved page at least most of the time; manual page edit always works.
 - A friend can install the APK and use it without any setup.

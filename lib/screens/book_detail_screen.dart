@@ -8,6 +8,7 @@ import '../models/book.dart';
 import '../models/session.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_progress.dart';
+import '../widgets/left_off_card.dart';
 import 'snap_confirm_screen.dart';
 
 enum _MenuAction { toggleFinished, editPages, delete }
@@ -221,17 +222,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   label: const Text('Pick from gallery'),
                 ),
                 const SizedBox(height: 24),
-                // Placeholder until Day 2 wires up the Worker recap.
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.auto_awesome_outlined),
-                    title: const Text('Recaps coming soon'),
-                    subtitle: const Text(
-                      'A short recap of where you left off, '
-                      'built from your own snapped pages.',
-                    ),
-                  ),
-                ),
+                LeftOffCard(latest: _history.isEmpty ? null : _history.first),
                 const SizedBox(height: 24),
                 Text('History', style: textTheme.titleMedium),
                 const SizedBox(height: 8),

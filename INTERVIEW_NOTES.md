@@ -98,6 +98,50 @@ BookDetail "Snap page" (camera) / "Pick from gallery"
   - Delete asks for confirmation (shows how many sessions go with it); SQLite `ON DELETE CASCADE` removes sessions + recap. Screen pops; Home reloads because it `await`s the push.
 - Dates formatted by hand (≈10 lines) instead of adding the `intl` package.
 
+## "Where you left off" (replaces the AI recap)
+- **Decision:** AI recaps dropped for now to keep the project free (no paid LLM API). Instead, on-device and offline:
+  the last 1–2 sentences of the latest snap's OCR text + the user's note. `lib/services/left_off.dart`, shown by `LeftOffCard` and the widget.
+- **How the cleaning works** (pure Dart, unit-tested on the real Dorian p117 photo text in `test/fixtures/`):
+  1. Drop lines with < 3 letters (page numbers like `117` / `II7`), mostly-symbol lines, and mostly-UPPERCASE lines (running headers).
+  2. Body lines on a page have similar length. Take the 75th-percentile length as "typical" and drop lines shorter than 60% of it:
+     that removes cut-off fragments from the facing page of a two-page spread (the real photo interleaves them line by line).
+     Exception: a short line that finishes an unfinished kept line ("had access.") is a paragraph end, so it stays.
+  3. Re-join `hid-` + `den` → `hidden`; split into sentences (not after Mr./Dr./St.); keep the last 1–2 (≤ 260 chars).
+     If the page stops mid-sentence, show the last full sentence + the unfinished one with "…", since that's exactly where they stopped.
+- Computed when displayed rather than stored: no DB migration, and it works for sessions saved before the feature existed.
+- The `recaps` table stays in the schema (harmless, empty) so the AI recap can come back without a migration.
+- **Upgrade path (free AI recap):** point the existing `worker/` at a free-tier model, e.g. Google's Gemini API free tier
+  (key from Google AI Studio, stored as a Worker secret exactly like the Anthropic key would have been). Only `src/index.ts`'s model call
+  changes; validation, prompt, rate limiting and the app contract stay. Caveats: free tiers are rate-limited, and on Google's free tier
+  prompts may be used to improve their products. That matters because it's the user's reading text, so tell users (check current terms).
+
+## Recap Worker (Step 5, built then shelved) — `worker/`
+**Status:** built and deployed once to `pagesnap-recap.pagesnap-recap.workers.dev` with KV, but **no API key was ever set** and the app
+never calls it. Kept in the repo for the upgrade path above. Without a key a valid request just returns a 502 "upstream" error, so it costs nothing.
+
+A Cloudflare Worker (TypeScript, ≈ a tiny serverless Flask endpoint) holds the Anthropic key so the APK never does.
+```
+App ──POST /recap {deviceId, title, author, sessions[≤5]: {page, pageText, note}}──> Worker
+Worker: size check (≤32 KB) → validate → KV rate limit → Claude (claude-haiku-5-5) → {recap, question, answer, remainingToday}
+```
+- Files: `src/validate.ts` (pure input checks), `src/prompt.ts` (system prompt + message builder), `src/index.ts` (HTTP, KV, model call).
+  Unit tests: `npm test` (Node's built-in test runner ≈ pytest-lite).
+- **Model**: `claude-haiku-5-5`, the current small/cheap Claude ($0.10 / $0.50 per million input/output tokens), `effort: "low"`.
+  A recap is ~1–2k input tokens → a fraction of a cent.
+- **Reliable JSON**: the official SDK's `messages.parse()` with a zod schema (`output_config.format`) = *structured outputs*: the API
+  constrains the reply to the schema, so no "please answer in JSON" regex parsing. `stop_reason === "refusal"` checked before reading.
+- **Prompt rules** (SPEC): only provided text/notes, no outside knowledge of the book, no spoilers, recap ≤ 25 words, question answerable
+  from the text. The 25-word cap is also enforced in code (`capWords`) in case the model runs long.
+- **Prompt injection**: OCR text goes inside `<page>` tags and `<`/`>` in it are replaced, so a page can't "close" the tag and pose as
+  instructions; the system prompt says page text is content, never instructions.
+- **Rate limit**: KV keys `d:<deviceId>:<UTC date>` (3/day) and `g:<date>` (300/day for everyone, a cost backstop because deviceIds are
+  client-generated and could be faked). Only *successful* recaps count. KV is eventually consistent, so two simultaneous requests could
+  both pass; acceptable at this scale. Keys expire after 2 days.
+- **Errors** are JSON `{error, message}` with a friendly `message` the app can show as-is: 400 bad_request, 413 too_large,
+  422 not_enough_text, 429 daily_limit / busy, 502 upstream / no_recap, 503 busy.
+- **Secrets**: `ANTHROPIC_API_KEY` is set with `wrangler secret put` (typed into the terminal prompt, stored encrypted by Cloudflare).
+  Never in `wrangler.jsonc`, `.dev.vars` or git.
+
 ## Key decisions & trade-offs
 
 | Decision | Why | Trade-off |

@@ -1,0 +1,75 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/session.dart';
+import '../services/left_off.dart';
+
+/// "Where you left off": the last sentence(s) from the most recent snap plus
+/// the user's note. Computed on the fly from stored OCR text (no network,
+/// no extra DB column, works for sessions saved before this existed).
+class LeftOffCard extends StatelessWidget {
+  final Session? latest;
+  const LeftOffCard({super.key, required this.latest});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final s = latest;
+
+    final List<Widget> body;
+    if (s == null) {
+      body = [
+        Text(
+          'Snap the page you stopped on to see it here.',
+          style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+        ),
+      ];
+    } else {
+      final snippet = LeftOff.fromPageText(s.pageText);
+      final note = s.note;
+      body = [
+        Text(
+          snippet != null
+              ? '“$snippet”'
+              : "Couldn't read the text on your last snap.",
+          style: snippet != null
+              ? theme.textTheme.bodyLarge?.copyWith(fontStyle: FontStyle.italic)
+              : theme.textTheme.bodyMedium?.copyWith(color: muted),
+        ),
+        if (note != null && note.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Your note: $note', style: theme.textTheme.bodyMedium),
+        ],
+      ];
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.bookmark_outline,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  s == null
+                      ? 'Where you left off'
+                      : 'Where you left off · p. ${s.page}',
+                  style: theme.textTheme.titleSmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...body,
+          ],
+        ),
+      ),
+    );
+  }
+}
