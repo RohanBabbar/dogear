@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget colours, light mode. Teal to match the app's seed colour.
+     values-night/ has the dark versions; the launcher picks automatically. -->
+<resources>
+    <color name="widget_bg">#F4FBF9</color>
+    <color name="widget_text">#161D1C</color>
+    <color name="widget_text_muted">#3F4947</color>
+    <color name="widget_accent">#006A60</color>
+    <color name="widget_track">#CCE8E3</color>
+    <color name="widget_cover_bg">#9EF2E4</color>
+    <color name="widget_cover_text">#00201C</color>
+</resources>

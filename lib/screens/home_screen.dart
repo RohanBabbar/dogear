@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/library_changed.dart';
 import '../data/book_repository.dart';
 import '../models/book.dart';
 import '../widgets/book_cover.dart';
@@ -24,6 +25,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _load();
+    // Reload whenever data changes anywhere (e.g. a snap saved from a book
+    // that was opened via the widget, not from this list).
+    LibraryChanged.version.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    LibraryChanged.version.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -84,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // Already added on a previous tap; ignore.
       }
     }
-    await _load();
+    await LibraryChanged.notify();
   }
 
   @override

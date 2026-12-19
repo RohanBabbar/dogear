@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Your current book and where you left off</string>
+    <string name="widget_empty_title">PageSnap</string>
+    <string name="widget_empty_text">Add a book to see your progress here</string>
+</resources>

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/library_changed.dart';
 import '../data/session_repository.dart';
 import '../models/book.dart';
 import '../models/session.dart';
@@ -112,6 +115,7 @@ class _SnapConfirmScreenState extends State<SnapConfirmScreen> {
         createdAt: DateTime.now(),
       ),
     );
+    unawaited(LibraryChanged.notify()); // widget update runs in background
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }

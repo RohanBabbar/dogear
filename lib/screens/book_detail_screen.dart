@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,8 @@ import '../data/book_repository.dart';
 import '../data/session_repository.dart';
 import '../models/book.dart';
 import '../models/session.dart';
+import '../services/cover_cache.dart';
+import '../services/library_changed.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_progress.dart';
 import '../widgets/left_off_card.dart';
@@ -27,6 +31,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   final _books = BookRepository();
   final _sessions = SessionRepository();
   Book? _book;
+  bool _loaded = false; // distinguishes "loading" from "book was deleted"
   List<Session> _history = [];
 
   @override
@@ -41,6 +46,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     if (!mounted) return;
     setState(() {
       _book = book;
+      _loaded = true;
       _history = history;
     });
   }
@@ -90,6 +96,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         status: finishing ? BookStatus.finished : BookStatus.reading,
       ),
     );
+    unawaited(LibraryChanged.notify());
     await _load();
     _showMessage(finishing ? 'Marked as finished' : 'Back to reading');
   }
@@ -102,6 +109,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     );
     if (newTotal == null || newTotal == book.totalPages) return;
     await _books.update(book.copyWith(totalPages: newTotal));
+    unawaited(LibraryChanged.notify());
     await _load();
     _showMessage('Page count updated');
   }
@@ -135,6 +143,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     );
     if (ok != true) return;
     await _books.delete(book.id!); // sessions + recap go too (CASCADE)
+    await CoverCache.delete(book.id!);
+    unawaited(LibraryChanged.notify());
     if (!mounted) return;
     // Home awaits this screen and reloads, so the book disappears there.
     Navigator.of(context).pop();
@@ -179,7 +189,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         ],
       ),
       body: book == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              // A widget tap can point at a book deleted since.
+              child: _loaded
+                  ? const Text('This book is no longer in your library.')
+                  : const CircularProgressIndicator(),
+            )
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [

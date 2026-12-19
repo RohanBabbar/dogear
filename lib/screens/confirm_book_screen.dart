@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/library_changed.dart';
 import '../data/book_repository.dart';
 import '../models/book.dart';
 import '../services/book_lookup_service.dart';
@@ -113,6 +116,8 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
     );
     try {
       await BookRepository().insert(book);
+      // Also downloads the cover to a local file for the widget.
+      unawaited(LibraryChanged.notify());
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on DuplicateIsbnException catch (e) {

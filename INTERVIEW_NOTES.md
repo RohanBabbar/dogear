@@ -98,6 +98,34 @@ BookDetail "Snap page" (camera) / "Pick from gallery"
   - Delete asks for confirmation (shows how many sessions go with it); SQLite `ON DELETE CASCADE` removes sessions + recap. Screen pops; Home reloads because it `await`s the push.
 - Dates formatted by hand (≈10 lines) instead of adding the `intl` package.
 
+## Home-screen widget (Step 7)
+```
+any save/edit/delete ─> LibraryChanged.notify() ─┬─> Home reloads (ValueNotifier listener)
+                                                 └─> HomeWidgetService.refresh()
+      picks books.first (reading first, most recent activity) + latest session
+      → LeftOff snippet, "p. X / Y", progress %, note, local cover path
+      → home_widget saves strings to SharedPreferences → updateWidget()
+                                                       ↓ (broadcast)
+      PageSnapWidgetProvider.kt (native) reads the strings → fills RemoteViews → launcher draws it
+tap ─> PendingIntent pagesnap://book?id=N ─> MainActivity ─> HomeWidget.launches stream ─> push BookDetailScreen
+```
+- **Why native views:** a widget is drawn by the launcher process, not our app, from a description of plain Android views
+  (`RemoteViews`: TextView, ImageView, ProgressBar, LinearLayout…). Flutter can't run there, so all logic stays in Dart and the
+  Kotlin class just fills in fields. Keys shared between the two: `book_id, title, pages, progress, left_off, note, cover_path`.
+- **Covers:** RemoteViews can't download a URL, so `CoverCache` saves `<app docs>/covers/<id>.jpg` when a book is added (and on
+  app start for older books; deleted with the book). Kotlin decodes it downsampled to ≤ 300 px tall, because widget bitmaps travel
+  to the launcher over IPC with a size cap and an oversize one makes the update silently fail.
+  Open Library returns a 1×1 GIF for "no cover", so files < 1 KB are ignored → title placeholder.
+- **Dark mode:** colours in `res/values/widget_colors.xml` + `res/values-night/`; the launcher picks the right set automatically.
+- **No timer** (`updatePeriodMillis=0`): the app pushes updates on every data change, so nothing wakes the phone periodically.
+- **One place to notify** (`LibraryChanged`): every mutation calls it, so the widget and Home can't go stale, including when a
+  book was opened from the widget and Home isn't the screen that pushed it.
+- Widget refresh never throws (try/catch) and runs un-awaited, so a widget problem can't block or break saving progress.
+- Book detail handles a widget tap for a book deleted since (shows a message instead of spinning forever).
+- Widget-picker preview uses a copy of the layout with sample text (`pagesnap_widget_preview.xml`).
+- Testing gotcha: `adb shell am force-stop` cancels the app's PendingIntents, so widget taps do nothing until the widget is
+  redrawn (open the app once). Real users never force-stop like that; use `am kill` to test a cold start.
+
 ## "Where you left off" (replaces the AI recap)
 - **Decision:** AI recaps dropped for now to keep the project free (no paid LLM API). Instead, on-device and offline:
   the last 1–2 sentences of the latest snap's OCR text + the user's note. `lib/services/left_off.dart`, shown by `LeftOffCard` and the widget.
