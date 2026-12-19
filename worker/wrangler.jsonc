@@ -5,8 +5,8 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // KV for rate limiting. id is filled in after `wrangler kv namespace create`.
-  "kv_namespaces": [{ "binding": "RATE_LIMIT", "id": "b2325846f36b491bbd9d23027598648a" }],
+  // KV for rate limiting. Create one with `wrangler kv namespace create RATE_LIMIT` and put its id here.
+  "kv_namespaces": [{ "binding": "RATE_LIMIT", "id": "REPLACE_ME" }],
   // Not secret. The Anthropic key is a secret (wrangler secret put), never here.
   "vars": { "DAILY_LIMIT_PER_DEVICE": "3", "DAILY_LIMIT_GLOBAL": "300" }
 }

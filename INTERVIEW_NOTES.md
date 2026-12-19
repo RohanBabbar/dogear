@@ -163,8 +163,9 @@ tap ─> PendingIntent pagesnap://book?id=N ─> MainActivity ─> HomeWidget.la
   prompts may be used to improve their products. That matters because it's the user's reading text, so tell users (check current terms).
 
 ## Recap Worker (Step 5, built then shelved) — `worker/`
-**Status:** built and deployed once to `pagesnap-recap.pagesnap-recap.workers.dev` with KV, but **no API key was ever set** and the app
-never calls it. Kept in the repo for the upgrade path above. Without a key a valid request just returns a 502 "upstream" error, so it costs nothing.
+**Status:** built and deployed once (with a KV namespace) but **no API key was ever set** and the app never calls it. The deployed
+Worker and its KV namespace were **deleted from Cloudflare** (2026-12-19); only the code stays in the repo for the upgrade path above.
+To revive: `wrangler kv namespace create RATE_LIMIT` → put the id in `wrangler.jsonc` → `wrangler secret put <KEY>` → `wrangler deploy`.
 
 A Cloudflare Worker (TypeScript, ≈ a tiny serverless Flask endpoint) holds the Anthropic key so the APK never does.
 ```
@@ -188,6 +189,33 @@ Worker: size check (≤32 KB) → validate → KV rate limit → Claude (claude-
   422 not_enough_text, 429 daily_limit / busy, 502 upstream / no_recap, 503 busy.
 - **Secrets**: `ANTHROPIC_API_KEY` is set with `wrangler secret put` (typed into the terminal prompt, stored encrypted by Cloudflare).
   Never in `wrangler.jsonc`, `.dev.vars` or git.
+
+## Release APK for friends (Step 8)
+
+**Signing.** Android only installs an *update* if it's signed with the same key as the installed app, so the release key is
+the app's identity — lose it and friends must uninstall (losing their data) to get a new version.
+- Keystore: `~/Keystores/pagesnap/pagesnap-release.jks` (PKCS12, RSA 4096, alias `pagesnap`, valid ~27 years), with its
+  passwords in `~/Keystores/pagesnap/key.properties`. Both are outside the repo; the folder is `chmod 700`.
+- `android/key.properties` (a copy that points at the keystore) is what Gradle reads. It's gitignored, as are `*.jks`/`*.keystore`.
+- `android/app/build.gradle.kts` signs release builds with it; with no key.properties (fresh clone) it falls back to debug keys
+  so the build still works — but those APKs can't update friends' installs.
+- Python analogy: key.properties is a `.env` file the build loads; the .jks is the private key it unlocks.
+
+**Build.** `flutter build apk --release --split-per-abi` → `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (~37 MB).
+The universal `flutter build apk --release` is ~96 MB because it bundles native code (ML Kit, Flutter engine) for 3 CPU types;
+arm64 covers practically every Android phone from the last ~8 years.
+- Version codes: split APKs get `1000×ABI + build` (arm64 = 2001), the universal one just `1`. Android refuses downgrades, so
+  **always ship the arm64 split** — a friend on 2001 can't then install a universal build 2. Bump `version:` in pubspec.yaml
+  (`1.0.1+2`) for every update.
+
+**Debug-only features stripped.** They sit behind `if (kDebugMode)`, a compile-time constant, so the release compiler removes the
+code entirely. Verified: `strings lib/arm64-v8a/libapp.so` finds "Debug: add sample books" 0×, "Debug: OCR details" 0×,
+control string "Save progress" 1×.
+
+**Release smoke test (emulator, arm64 APK).** R8 shrinks/renames Java/Kotlin code in release, which can break plugins that work in
+debug, so the exact friend APK was installed and run: title search (network), add book + cover, gallery pick → ML Kit OCR →
+page 66 auto-detected → same "Where you left off" text as debug, widget added from the widget picker, and tapping it after
+`am kill` opened the book. No crashes in logcat.
 
 ## Key decisions & trade-offs
 
