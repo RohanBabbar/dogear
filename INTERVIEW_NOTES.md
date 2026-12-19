@@ -2,6 +2,75 @@
 
 Written for someone who knows Python but not Dart/Kotlin. Updated after each build step.
 
+## Final summary (read this first)
+
+### What the app does
+PageSnap is an Android app (built in Flutter) for people reading paper books. Scan a book's barcode, or search by title, to add it.
+When you stop reading, snap a photo of the page. The app reads the page number from the photo on the device, saves your progress,
+and keeps the last sentence or two you read. A home-screen widget shows your current book: its cover, progress bar, "p. X / Y", and
+**where you left off**. Tapping the widget opens that book. It's free, has no account, works offline except for the book lookup,
+and never keeps the photos. It's sent to friends as a signed APK.
+
+### Architecture (one screen of it)
+```
+Flutter app (Dart)                                         Android (Kotlin/XML)
+ screens/   Home · Scanner · TitleSearch · ConfirmBook ·    PageSnapWidgetProvider.kt
+            BookDetail · SnapConfirm   (plain setState)       reads 7 strings → RemoteViews
+ services/  isbn · book_lookup (Google Books → Open Library)   (cover, title, bar, pages,
+            ocr_service (ML Kit) → page_columns (spreads)       left-off, note) + tap intent
+            → page_number_detector → left_off (snippet)            ▲
+            cover_cache · library_changed → home_widget_service ───┘ SharedPreferences
+ data/      SQLite (sqflite): books, sessions (+device id); repositories hold all SQL
+```
+- **Snap flow:** photo → ML Kit OCR on the device (lines and words with positions) → photo deleted → split a two-page spread into
+  columns and keep the column with the page number → detect the page number → save the session and the book's progress in one
+  transaction → `LibraryChanged.notify()` → Home and the widget refresh.
+- **The pure logic is pure Dart and needs no device** (ISBN, lookup, page number, columns, left-off), so the **61 unit tests** run
+  on plain fake OCR data, plus real OCR output saved from two real photos as fixtures.
+- `worker/` is a Cloudflare Worker for AI recaps. It was built and then shelved; it's kept for the upgrade path.
+
+### Key decisions
+| Decision | Why |
+|---|---|
+| **Flutter** (not native Kotlin) | One fast-to-write codebase with a good camera, ML Kit and SQLite plugin ecosystem. It also keeps an iOS version possible (the developer has an iPhone). The only native code is the widget, because a home-screen widget is drawn by the launcher and Flutter can't run there. |
+| **On-device OCR (ML Kit)**, not a cloud API | It's free, offline, fast and private: page photos never leave the phone and are deleted right after OCR. Its output includes word and line **positions**, which made page-number detection and the column fix possible. |
+| **Dropped AI recaps (cost)** | The Anthropic-backed Worker was built, deployed and rate-limited, but a free app for friends shouldn't have a per-use bill. It was replaced by an on-device "Where you left off" snippet: the last 1–2 cleaned-up sentences plus your note, with no network. The Worker and its KV store were then deleted from Cloudflare, and the code stays in `worker/`. Upgrade path: Gemini's free tier. (On that tier Google may use the text to improve its products, so it needs a notice to users.) |
+| **Column fix for two-page spreads** | OCR reads straight across both pages and interleaves them. The app finds the gutter as a slanted gap that no word crosses (word boxes, slopes up to ±0.2, at least 0.6 line heights wide), splits merged lines at it, and keeps the column with the detected page number. If the result still looks garbled, it shows your note or "p. X" instead of nonsense. |
+| SQLite + plain `setState`, no state library | It's 2 tables and 6 screens, and stays readable. A single `LibraryChanged` notifier keeps Home and the widget in sync. |
+| Keyless Google Books → Open Library, plus title search | There's no key to ship or leak. Open Library covers what Google's shared keyless quota misses. |
+| Release key kept outside the repo, arm64 split APK | The key is the app's identity for updates. The arm64 APK is 37 MB versus 96 MB for the all-in-one, and always shipping the same kind keeps version codes consistent. |
+
+### Hardest bugs
+1. **Spreads read as one page.** The text came out as "…covered in the she might come into his room appreciated her playing…".
+   Block x positions alone weren't enough because ML Kit sometimes merges a line across both pages, so the fix uses word boxes
+   and a slanted gutter. The first gutter threshold (1.5 line heights) rejected the real photos, whose gutters measured 1.01 and
+   1.13 line heights. They were measured by dumping real OCR geometry to JSON fixtures, and a test checks the lower threshold
+   still catches the bug.
+2. **A serif "117" read as `II7`.** The fix maps I/l/| → 1 only in short tokens that already contain a real digit, so the word "I"
+   never becomes page 1.
+3. **The widget can't load a URL or run Flutter.** Covers are cached to local files when a book is added and decoded downsampled
+   in Kotlin, because a too-large bitmap makes the widget update fail silently. Dark mode uses `values-night` colours.
+   Widget taps after `force-stop` do nothing, which is an emulator testing artifact (use `am kill`).
+4. **Release-only failures:** a missing INTERNET permission (Flutter adds it only to debug builds), and R8 failing on ML Kit's
+   optional language classes. Both were caught by running the exact release APK, and the debug features were proven stripped
+   with `strings`.
+5. **image_picker leaving photo copies** in the app cache. Fixed by deleting the copy and its folder, and by not resizing,
+   because resizing keeps a hidden full-size original.
+6. **Process:** a second AI coding session edited the same files and reinstalled the same emulator app at the same time. The
+   damage was diagnosed from logcat install/uninstall timestamps and file changes, then the work was stopped until only one
+   session was running. Lesson: one agent per working copy, and commit often.
+
+### What I'd do next
+1. **Test on real phones** (several brands and Android versions): camera intents, widget sizes on different launchers, and battery.
+2. **Play Store internal testing track** instead of sending APKs: no "unknown apps" or Play Protect warnings, and automatic updates.
+   That needs a privacy policy, and Play App Signing would then hold the key.
+3. **Smarter recaps, opt-in:** Gemini free tier (or a paid model with a per-user cap) behind the existing Worker, with a clear notice
+   about what text is sent. Keep the on-device snippet as the offline fallback.
+4. **Better OCR on hard photos:** let the user tap which page of a spread they're on, and show the snippet for confirmation before saving.
+5. **Small wins:** a widget per book (choose the book when adding the widget), reading stats (pages a day, streaks),
+   export and backup of the SQLite file, and a startup sweep for the 0-byte camera temp file.
+6. **Engineering:** integration tests in CI on an emulator, a crash reporter, and an iOS build with a WidgetKit widget.
+
 ## Dart/Flutter in Python terms (quick map)
 - `pubspec.yaml` ≈ `requirements.txt` + `pyproject.toml`. `flutter pub add x` ≈ `pip install x` + pin.
 - A Dart `class` with `final` fields ≈ a frozen `@dataclass`.
@@ -12,7 +81,7 @@ Written for someone who knows Python but not Dart/Kotlin. Updated after each bui
 ## Architecture
 ```
 lib/
-  models/     plain data classes (Book, Session, Recap) + toMap/fromMap for SQLite
+  models/     plain data classes (Book, Session; Recap unused since recaps were dropped) + toMap/fromMap for SQLite
   data/       database setup + repositories (all SQL lives here)
   services/   things with no UI: barcode, OCR, book lookup (HTTP), page-number detection
   screens/    one file per screen
@@ -89,7 +158,7 @@ BookDetail "Snap page" (camera) / "Pick from gallery"
   OCR lines with y-coordinates, so a failed detection can be reported precisely.
 
 ## Book detail screen (Step 4)
-- Shows cover/title/progress, big "Snap page" (+ gallery), a "Recaps coming soon" card (Day 2 fills it), and session history
+- Shows cover/title/progress, big "Snap page" (+ gallery), a "Where you left off" card (was "Recaps coming soon" until Day 2), and session history
   (`SessionRepository.forBook`, newest first: page, "Today 14:05"-style date, note).
 - Overflow menu (⋮): **Mark as finished / reading**, **Edit page count**, **Delete book**.
   - Finishing only flips `status`; `currentPage` is kept, so "Mark as reading" returns you to your real page.
