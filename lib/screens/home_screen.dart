@@ -8,6 +8,9 @@ import '../widgets/book_cover.dart';
 import 'book_detail_screen.dart';
 import 'scanner_screen.dart';
 import '../widgets/book_progress.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/empty_state.dart';
 
 /// List of the user's books, most recently read first.
 class HomeScreen extends StatefulWidget {
@@ -115,9 +118,14 @@ class _HomeScreenState extends State<HomeScreen> {
               onRefresh: _load,
               child: ListView.separated(
                 // Bottom padding so the FAB never covers the last book.
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                padding: const EdgeInsets.fromLTRB(
+                  Space.lg,
+                  Space.sm,
+                  Space.lg,
+                  96, // FAB height + margins
+                ),
                 itemCount: list.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => const SizedBox(height: Space.md),
                 itemBuilder: (context, i) =>
                     _BookTile(book: list[i], onTap: () => _openBook(list[i])),
               ),
@@ -126,37 +134,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _emptyState(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.menu_book_outlined,
-              size: 72,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 16),
-            Text('No books yet', style: textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-              'Tap "Add book" and scan the barcode on the back of the book '
-              "you're reading.",
-              textAlign: TextAlign.center,
-              style: textTheme.bodyMedium,
-            ),
-            if (kDebugMode) ...[
-              const SizedBox(height: 24),
-              OutlinedButton(
-                onPressed: _addSampleBooks,
-                child: const Text('Debug: add sample books'),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return EmptyState(
+      icon: Icons.menu_book_outlined,
+      title: 'No books yet',
+      message:
+          'Tap "Add book" and scan the barcode on the back of the book '
+          "you're reading.",
+      action: kDebugMode
+          ? OutlinedButton(
+              onPressed: _addSampleBooks,
+              child: const Text('Debug: add sample books'),
+            )
+          : null,
     );
   }
 }
@@ -168,34 +157,33 @@ class _BookTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final editorial = EditorialText.of(context);
     return Card(
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(Space.lg),
           child: Row(
             children: [
               BookCover(coverUrl: book.coverUrl, title: book.title),
-              const SizedBox(width: 16),
+              const SizedBox(width: Space.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       book.title,
-                      style: textTheme.titleMedium,
+                      style: editorial.bookTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       book.author,
-                      style: textTheme.bodyMedium,
+                      style: editorial.byline,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: Space.md),
                     BookProgress(book: book),
                   ],
                 ),

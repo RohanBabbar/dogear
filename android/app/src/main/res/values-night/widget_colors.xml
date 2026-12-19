@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widget colours, dark mode (lib/theme/tokens.dart → AppColors.dark). -->
 <resources>
-    <color name="widget_bg">#0E1514</color>
-    <color name="widget_text">#DDE4E2</color>
-    <color name="widget_text_muted">#BEC9C6</color>
-    <color name="widget_accent">#82D5C8</color>
-    <color name="widget_track">#2B3533</color>
-    <color name="widget_cover_bg">#005048</color>
-    <color name="widget_cover_text">#9EF2E4</color>
+    <color name="widget_bg">#151412</color>          <!-- surface (warm near-black) -->
+    <color name="widget_text">#ECE6DA</color>        <!-- onSurface -->
+    <color name="widget_text_muted">#C9C2B4</color>  <!-- onSurfaceVariant -->
+    <color name="widget_accent">#9DD0B4</color>      <!-- primary -->
+    <color name="widget_track">#21503D</color>       <!-- primaryContainer -->
+    <color name="widget_cover_bg">#21503D</color>    <!-- primaryContainer -->
+    <color name="widget_cover_text">#C2EBD3</color>  <!-- onPrimaryContainer -->
 </resources>

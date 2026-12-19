@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/book_lookup_service.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
 import '../widgets/book_cover.dart';
+import '../widgets/empty_state.dart';
 
 /// What the search screen hands back: a picked match, or "enter manually".
 class TitleSearchChoice {
@@ -84,9 +87,14 @@ class _TitleSearchScreenState extends State<TitleSearchScreen> {
           autofocus: widget.initialQuery.isEmpty,
           textInputAction: TextInputAction.search,
           textCapitalization: TextCapitalization.sentences,
+          // Bare text in the app bar: switch off the theme's boxed field.
           decoration: const InputDecoration(
             hintText: 'Book title (and author)',
+            filled: false,
             border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: EdgeInsets.zero,
           ),
           onChanged: _onChanged,
           onSubmitted: (_) => _search(),
@@ -107,7 +115,12 @@ class _TitleSearchScreenState extends State<TitleSearchScreen> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              padding: const EdgeInsets.fromLTRB(
+                Space.lg,
+                Space.sm,
+                Space.lg,
+                Space.lg,
+              ),
               child: SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -126,24 +139,24 @@ class _TitleSearchScreenState extends State<TitleSearchScreen> {
   Widget _body(BuildContext context) {
     final result = _result;
     if (result == null) {
-      return _message(
-        context,
-        Icons.search,
-        'Type the title, e.g. "dorian gray". Adding the author helps.',
+      return const EmptyState(
+        icon: Icons.search,
+        title: 'Search by title',
+        message: 'Type the title, e.g. "dorian gray". Adding the author helps.',
       );
     }
     switch (result.status) {
       case LookupStatus.offline:
-        return _message(
-          context,
-          Icons.wifi_off,
-          'No internet connection. You can still enter the book manually.',
+        return const EmptyState(
+          icon: Icons.wifi_off,
+          title: 'No internet connection',
+          message: 'You can still enter the book manually.',
         );
       case LookupStatus.notFound:
-        return _message(
-          context,
-          Icons.search_off,
-          'No matches. Try fewer words, or enter the book manually.',
+        return const EmptyState(
+          icon: Icons.search_off,
+          title: 'No matches',
+          message: 'Try fewer words, or enter the book manually.',
         );
       case LookupStatus.found:
         return ListView.separated(
@@ -157,8 +170,8 @@ class _TitleSearchScreenState extends State<TitleSearchScreen> {
             ].join(' · ');
             return ListTile(
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
+                horizontal: Space.lg,
+                vertical: Space.xs,
               ),
               leading: BookCover(
                 coverUrl: hit.info.coverUrl,
@@ -169,6 +182,7 @@ class _TitleSearchScreenState extends State<TitleSearchScreen> {
                 hit.info.title ?? '',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                style: EditorialText.of(context).bookTitle,
               ),
               subtitle: details.isEmpty ? null : Text(details),
               onTap: () => _pick(hit.info),
@@ -176,21 +190,5 @@ class _TitleSearchScreenState extends State<TitleSearchScreen> {
           },
         );
     }
-  }
-
-  Widget _message(BuildContext context, IconData icon, String text) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center),
-          ],
-        ),
-      ),
-    );
   }
 }

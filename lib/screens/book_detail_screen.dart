@@ -12,7 +12,12 @@ import '../services/cover_cache.dart';
 import '../services/library_changed.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_progress.dart';
+import '../theme/app_theme.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/left_off_card.dart';
+import '../widgets/section_header.dart';
 import 'snap_confirm_screen.dart';
 
 enum _MenuAction { toggleFinished, editPages, delete }
@@ -160,7 +165,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final book = _book;
-    final textTheme = Theme.of(context).textTheme;
+    final editorial = EditorialText.of(context);
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -189,14 +194,15 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         ],
       ),
       body: book == null
-          ? Center(
-              // A widget tap can point at a book deleted since.
-              child: _loaded
-                  ? const Text('This book is no longer in your library.')
-                  : const CircularProgressIndicator(),
-            )
+          // A widget tap can point at a book deleted since.
+          ? (_loaded
+                ? const EmptyState(
+                    icon: Icons.menu_book_outlined,
+                    title: 'This book is no longer in your library.',
+                  )
+                : const Center(child: CircularProgressIndicator()))
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(Space.lg),
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,47 +212,45 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       title: book.title,
                       width: 90,
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: Space.lg),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(book.title, style: textTheme.titleLarge),
-                          if (book.author.isNotEmpty)
-                            Text(book.author, style: textTheme.bodyMedium),
-                          const SizedBox(height: 16),
+                          Text(book.title, style: editorial.bookTitleLarge),
+                          if (book.author.isNotEmpty) ...[
+                            const SizedBox(height: Space.xs),
+                            Text(book.author, style: editorial.byline),
+                          ],
+                          const SizedBox(height: Space.lg),
                           BookProgress(book: book),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: Space.xl),
                 FilledButton.icon(
+                  style: AppTheme.prominentButton(context),
                   onPressed: () => _snap(ImageSource.camera),
                   icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Text('Snap page', style: TextStyle(fontSize: 18)),
-                  ),
+                  label: const Text('Snap page'),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: Space.sm),
                 OutlinedButton.icon(
                   onPressed: () => _snap(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined),
                   label: const Text('Pick from gallery'),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: Space.xl),
                 LeftOffCard(latest: _history.isEmpty ? null : _history.first),
-                const SizedBox(height: 24),
-                Text('History', style: textTheme.titleMedium),
-                const SizedBox(height: 8),
+                const SizedBox(height: Space.xl),
+                const SectionHeader('History'),
                 if (_history.isEmpty)
-                  Text(
-                    'No pages snapped yet.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  const EmptyState(
+                    compact: true,
+                    icon: Icons.history,
+                    title: 'No pages snapped yet.',
                   )
                 else
                   for (final s in _history) _SessionTile(session: s),
@@ -266,7 +270,10 @@ class _SessionTile extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
-        child: Text('${session.page}', style: const TextStyle(fontSize: 13)),
+        child: Text(
+          '${session.page}',
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
       ),
       title: Text('Page ${session.page}'),
       subtitle: Text(

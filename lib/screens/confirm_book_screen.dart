@@ -8,7 +8,9 @@ import '../data/book_repository.dart';
 import '../models/book.dart';
 import '../services/book_lookup_service.dart';
 import '../services/isbn.dart';
+import '../theme/tokens.dart';
 import '../widgets/book_cover.dart';
+import '../widgets/info_banner.dart';
 import 'title_search_screen.dart';
 
 /// Review/edit book details before saving. Used for both scanned books
@@ -139,34 +141,24 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(Space.lg),
           children: [
             if (banner != null) ...[
-              Card(
-                color: scheme.secondaryContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        banner,
-                        style: TextStyle(color: scheme.onSecondaryContainer),
-                      ),
-                      if (widget.lookup?.status == LookupStatus.notFound)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: _searchByTitle,
-                            icon: const Icon(Icons.search),
-                            label: const Text('Search by title'),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+              InfoBanner(
+                message: banner,
+                // Not found = needs the user's help; offline = it failed.
+                tone: widget.lookup?.status == LookupStatus.offline
+                    ? BannerTone.error
+                    : BannerTone.warning,
+                action: widget.lookup?.status == LookupStatus.notFound
+                    ? TextButton.icon(
+                        onPressed: _searchByTitle,
+                        icon: const Icon(Icons.search),
+                        label: const Text('Search by title'),
+                      )
+                    : null,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: Space.lg),
             ],
             if (_coverUrl != null) ...[
               Center(
@@ -182,30 +174,24 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
                   child: const Text('Remove cover'),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
             ],
             TextFormField(
               controller: _title,
-              decoration: const InputDecoration(
-                labelText: 'Title *',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'Title *'),
               textCapitalization: TextCapitalization.sentences,
               // Focus title first when nothing was fetched (manual entry).
               autofocus: _info == null,
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Title is required' : null,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             TextFormField(
               controller: _author,
-              decoration: const InputDecoration(
-                labelText: 'Author',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'Author'),
               textCapitalization: TextCapitalization.words,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             // Page count drives the progress bar and page detection, and is
             // often missing/wrong online, so it's required and called out.
             TextFormField(
@@ -216,15 +202,15 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
               autofocus: _info != null && !_pagesFetched,
               decoration: InputDecoration(
                 labelText: 'Total pages *',
-                border: const OutlineInputBorder(),
                 helperText: _pagesFetched
                     ? 'From the online listing; check the last numbered page '
                           'of your copy'
                     : 'Look up the last numbered page of your copy',
-                helperMaxLines: 2,
-                // Highlight the field when we couldn't fill it.
-                filled: !_pagesFetched,
-                fillColor: scheme.tertiaryContainer.withValues(alpha: 0.4),
+                // Highlight the field when we couldn't fill it, in the
+                // warning colour (terracotta): "this needs you".
+                fillColor: _pagesFetched
+                    ? null
+                    : scheme.secondaryContainer.withValues(alpha: 0.5),
               ),
               validator: (v) {
                 final n = int.tryParse(v?.trim() ?? '');
@@ -233,14 +219,11 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             TextFormField(
               controller: _isbn,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'ISBN (optional)',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'ISBN (optional)'),
               validator: (v) {
                 final s = v?.trim() ?? '';
                 if (s.isEmpty) return null;
@@ -249,13 +232,10 @@ class _ConfirmBookScreenState extends State<ConfirmBookScreen> {
                     : null;
               },
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: Space.xl),
             FilledButton(
               onPressed: _saving ? null : _save,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('Add to my books'),
-              ),
+              child: const Text('Add to my books'),
             ),
           ],
         ),

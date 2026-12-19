@@ -6,6 +6,7 @@ import '../data/book_repository.dart';
 import '../services/book_lookup_service.dart';
 import '../services/isbn.dart';
 import '../services/temp_image.dart';
+import '../theme/tokens.dart';
 import 'confirm_book_screen.dart';
 import 'title_search_screen.dart';
 
@@ -147,6 +148,12 @@ class _ScannerScreenState extends State<ScannerScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    // Two buttons share a row: the theme's 24 dp side padding would wrap
+    // "Pick from gallery" onto two lines.
+    final halfWidth = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: Space.md),
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Add book')),
       body: Column(
@@ -166,8 +173,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     width: 280,
                     height: 150,
                     decoration: BoxDecoration(
+                      // White over a live camera image, in both themes.
                       border: Border.all(color: Colors.white, width: 3),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: Radii.controlBorder,
                     ),
                   ),
                 ),
@@ -179,12 +187,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const CircularProgressIndicator(),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: Space.lg),
                         Text(
                           _status!,
-                          style: const TextStyle(
+                          style: textTheme.bodyLarge?.copyWith(
                             color: Colors.white,
-                            fontSize: 16,
                           ),
                         ),
                       ],
@@ -195,15 +202,24 @@ class _ScannerScreenState extends State<ScannerScreen> {
           ),
           Container(
             color: scheme.surface,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(
+              Space.lg,
+              Space.md,
+              Space.lg,
+              Space.lg,
+            ),
             child: SafeArea(
               top: false,
               child: Column(
                 children: [
-                  const Text(
+                  Text(
                     'Point the camera at the barcode on the back cover.',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: Space.md),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.tonalIcon(
@@ -212,19 +228,21 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       label: const Text('Search by title'),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: Space.sm),
                   Row(
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
+                          style: halfWidth,
                           onPressed: _busy ? null : _pickFromGallery,
                           icon: const Icon(Icons.photo_library_outlined),
                           label: const Text('Pick from gallery'),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: Space.sm),
                       Expanded(
                         child: OutlinedButton.icon(
+                          style: halfWidth,
                           onPressed: _busy ? null : _enterManually,
                           icon: const Icon(Icons.edit_outlined),
                           label: const Text('Enter manually'),
@@ -245,7 +263,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
     final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
     return Container(
       color: Colors.black,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(Space.xl),
       alignment: Alignment.center,
       child: Text(
         denied
@@ -254,7 +272,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
             : 'Camera unavailable. Use "Pick from gallery" or '
                   '"Enter manually" below.',
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.white),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Colors.white),
       ),
     );
   }

@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget colours, light mode. Teal to match the app's seed colour.
+<!-- Widget colours, light mode. Copied from the app's design tokens
+     (lib/theme/tokens.dart → AppColors.light); keep the two in sync.
      values-night/ has the dark versions; the launcher picks automatically. -->
 <resources>
-    <color name="widget_bg">#F4FBF9</color>
-    <color name="widget_text">#161D1C</color>
-    <color name="widget_text_muted">#3F4947</color>
-    <color name="widget_accent">#006A60</color>
-    <color name="widget_track">#CCE8E3</color>
-    <color name="widget_cover_bg">#9EF2E4</color>
-    <color name="widget_cover_text">#00201C</color>
+    <color name="widget_bg">#FAF6EE</color>          <!-- surface (ivory) -->
+    <color name="widget_text">#23221E</color>        <!-- onSurface (charcoal) -->
+    <color name="widget_text_muted">#58554D</color>  <!-- onSurfaceVariant -->
+    <color name="widget_accent">#1F4D3A</color>      <!-- primary (forest) -->
+    <color name="widget_track">#CDE6D6</color>       <!-- primaryContainer -->
+    <color name="widget_cover_bg">#CDE6D6</color>    <!-- primaryContainer -->
+    <color name="widget_cover_text">#0A2E1F</color>  <!-- onPrimaryContainer -->
 </resources>

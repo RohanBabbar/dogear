@@ -4,6 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../widgets/info_banner.dart';
+
 import '../services/library_changed.dart';
 import '../data/session_repository.dart';
 import '../models/book.dart';
@@ -132,7 +136,7 @@ class _SnapConfirmScreenState extends State<SnapConfirmScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   CircularProgressIndicator(),
-                  SizedBox(height: 16),
+                  SizedBox(height: Space.lg),
                   Text('Reading the page…'),
                 ],
               ),
@@ -142,38 +146,43 @@ class _SnapConfirmScreenState extends State<SnapConfirmScreen> {
   }
 
   Widget _form(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final detected = _detection?.page != null;
+    // Big, but a functional number field: sans (headline roles are serif in
+    // this theme), equal-width digits so the "/ 246" suffix doesn't shift.
+    final pageStyle = Theme.of(context).textTheme.headlineMedium?.copyWith(
+      fontFamily: AppFonts.sans,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.lg),
         children: [
-          Text(_book.title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 16),
-          if (_ocrError != null || !detected)
-            Card(
-              color: scheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
+          Text(_book.title, style: EditorialText.of(context).bookTitle),
+          const SizedBox(height: Space.lg),
+          if (_ocrError != null || !detected) ...[
+            InfoBanner(
+              // OCR failing outright is an error; no page number found just
+              // needs the user to type it.
+              tone: _ocrError != null ? BannerTone.error : BannerTone.warning,
+              message:
                   _ocrError ??
-                      "Couldn't spot the page number. Please type it in.",
-                  style: TextStyle(color: scheme.onSecondaryContainer),
-                ),
-              ),
+                  "Couldn't spot the page number. Please type it in.",
             ),
-          if (_ocrError != null || !detected) const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
+          ],
           TextFormField(
             controller: _page,
             focusNode: _pageFocus,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: Theme.of(context).textTheme.headlineMedium,
+            style: pageStyle,
             decoration: InputDecoration(
               labelText: 'Page',
               suffixText: '/ ${_book.totalPages}',
-              border: const OutlineInputBorder(),
+              suffixStyle: pageStyle?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
               helperText:
                   _pageHint ??
                   (detected ? 'Detected from the photo. Edit if wrong.' : null),
@@ -182,31 +191,27 @@ class _SnapConfirmScreenState extends State<SnapConfirmScreen> {
             validator: _validatePage,
             onChanged: (_) => setState(() {}), // refresh the hint
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.lg),
           TextFormField(
             controller: _note,
             decoration: const InputDecoration(
               labelText: 'Note (optional)',
               hintText: 'e.g. the twist was…',
-              border: OutlineInputBorder(),
             ),
             textCapitalization: TextCapitalization.sentences,
             maxLines: 3,
             minLines: 1,
             maxLength: 280,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Space.lg),
           FilledButton(
             onPressed: _saving ? null : _save,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('Save'),
-            ),
+            child: const Text('Save'),
           ),
           // Debug builds only (compiled out of release): shows what OCR saw
           // so detection failures can be reported precisely.
           if (kDebugMode) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: Space.xl),
             _DebugOcrPanel(result: _result, detection: _detection, book: _book),
           ],
         ],
