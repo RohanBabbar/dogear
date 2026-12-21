@@ -18,7 +18,7 @@ import '../theme/typography.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/left_off_card.dart';
 import '../widgets/section_header.dart';
-import 'snap_confirm_screen.dart';
+import 'snap_flow.dart';
 
 enum _MenuAction { toggleFinished, editPages, delete }
 
@@ -59,25 +59,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   Future<void> _snap(ImageSource source) async {
     final book = _book;
     if (book == null) return;
-    final XFile? photo;
-    try {
-      // No maxWidth/maxHeight: resizing makes image_picker keep an extra
-      // full-size copy (see temp_image.dart). ML Kit downsizes internally.
-      photo = await ImagePicker().pickImage(source: source);
-    } catch (e) {
-      _showMessage("Couldn't open the camera. Try \"Pick from gallery\".");
-      return;
-    }
-    if (photo == null || !mounted) return; // cancelled
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => SnapConfirmScreen(book: book, imagePath: photo!.path),
-      ),
-    );
-    if (saved == true) {
-      await _load();
-      _showMessage('Progress saved');
-    }
+    if (await SnapFlow.run(context, book.id!, source)) await _load();
   }
 
   Future<void> _onMenu(_MenuAction action) async {

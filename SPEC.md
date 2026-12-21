@@ -35,7 +35,7 @@ Free side project, shared with friends. No accounts, no ads, no analytics.
 - Device id: random UUID generated on first launch, stored locally (used only for rate limiting).
 
 ## Screens
-1. Home: list of books (cover, title, progress %). FAB: "Add book".
+1. Home: list of books (cover, title, progress %), each with camera and gallery buttons that go straight to "Snap page" for that book. FAB: "Add book".
 2. Add book: barcode scanner → fetched details → confirm. Manual entry fallback.
 3. Book detail: big "Snap page" button, progress, "Where you left off" card, session history; menu: mark finished, edit page count, delete.
 4. Snap flow: camera → OCR → detected page number shown in an editable field (pre-filled) → optional note → Save.

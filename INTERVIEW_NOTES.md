@@ -167,6 +167,27 @@ BookDetail "Snap page" (camera) / "Pick from gallery"
   - Delete asks for confirmation (shows how many sessions go with it); SQLite `ON DELETE CASCADE` removes sessions + recap. Screen pops; Home reloads because it `await`s the push.
 - Dates formatted by hand (≈10 lines) instead of adding the `intl` package.
 
+## One-tap snap from Home
+- Each Home row has camera + gallery buttons: Home → camera (or gallery) → Save progress, skipping Book detail (the most common action is now 1 tap).
+- **One flow, two entry points:** `lib/screens/snap_flow.dart` (`SnapFlow.run(context, bookId, source)`) is the old Book detail
+  code moved out unchanged in behaviour: photo → `SnapConfirmScreen` (OCR, page, note, save) → "Progress saved". Book detail's
+  buttons and the Home button both call it; callers just reload when it returns `true`. Saving still calls `LibraryChanged`,
+  so the widget and Home refresh exactly as before.
+- **Right book:** the button passes the book *id*, and the flow re-reads the book from SQLite after the photo, so a list row
+  that is out of date (changed via the widget meanwhile) can't save against old page numbers; a book deleted meanwhile gets a
+  message instead (and the photo is deleted). A double tap can't open two cameras (one flow at a time).
+- **Gallery next to the camera (standing rule):** each row has two stacked icon buttons, camera (tinted, main action) and
+  gallery (plain icon), both one tap into the same flow. Stacked rather than side by side so the title keeps its width.
+  If the camera can't open, the message also offers "Pick from gallery".
+- **Accessibility:** 48 dp targets; tooltips "Snap page" / "Pick from gallery"; screen readers hear "Snap page: <title>" and
+  "Pick from gallery: <title>" (five identical buttons wouldn't say which book). Checked with Flutter's tap-target and
+  labelled-tap-target guidelines, and a very long title at 1.3× text (no overflow).
+- **Tests:** `test/snap_flow_test.dart` (fake camera/screens: right book, stale row, cancel, back out, camera failure →
+  gallery, deleted book, double tap). `integration_test/home_snap_test.dart` runs the real Home, SQLite and ML Kit on the
+  emulator with a repo page photo standing in for the camera (header comment says how to push it).
+- Gotcha: `flutter test integration_test/...` overwrites `build/app/outputs/flutter-apk/app-debug.apk` with the *test* app,
+  which sits on the splash screen waiting for a test driver. Rebuild (`flutter build apk --debug`) before installing by hand.
+
 ## Home-screen widget (Step 7)
 ```
 any save/edit/delete ─> LibraryChanged.notify() ─┬─> Home reloads (ValueNotifier listener)
