@@ -211,6 +211,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       coverUrl: book.coverUrl,
                       title: book.title,
                       width: 90,
+                      bookId: book.id,
                     ),
                     const SizedBox(width: Space.lg),
                     Expanded(

@@ -60,7 +60,7 @@ captured text, rate-limited to 3/device/day. Built in `worker/` but not deployed
 project free to run. Possible later: a free-tier model (e.g. Gemini) behind the same Worker.
 
 ## Widget
-- Shows the most recently read book: cover (or title placeholder), progress bar + "p. 142 / 380", where you left off (or "Snap a page to see where you left off").
+- Shows the most recently read book: cover (or title placeholder), progress bar + "p. 142 / 380", where you left off (or "Snap a page to see where you left off.").
 - Tapping opens that book's detail screen.
 - Updates whenever a session is saved or a book changes.
 

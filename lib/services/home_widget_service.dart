@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
@@ -44,7 +46,7 @@ class HomeWidgetService {
               : 'p. ${book.currentPage} / ${book.totalPages}',
           'progress': '${(book.progress * 100).round()}',
           'left_off': latest == null
-              ? 'Snap a page to see where you left off'
+              ? 'Snap a page to see where you left off.'
               : snippet != null
               ? '“$snippet”'
               // Unreadable text → the note line alone, or just the page.
@@ -56,6 +58,9 @@ class HomeWidgetService {
         });
       }
       await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
+      // Then save every other book's cover too, so Home shows them offline
+      // and without re-downloading. Background: nothing waits for it.
+      unawaited(CoverCache.ensureAll(books));
     } catch (e) {
       debugPrint('Widget refresh failed: $e');
     }

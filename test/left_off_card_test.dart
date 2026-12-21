@@ -24,13 +24,13 @@ void main() {
   testWidgets('readable text is shown with the note', (tester) async {
     await show(tester, session(pageText: readable, note: 'the twist'));
     expect(find.text('“$readable”'), findsOneWidget);
-    expect(find.text('Your note: the twist'), findsOneWidget);
+    expect(find.text('Note: the twist'), findsOneWidget);
   });
 
   testWidgets('unreadable text: only the note', (tester) async {
     await show(tester, session(pageText: 'Th3 rOom w s', note: 'the twist'));
     expect(find.textContaining('“'), findsNothing);
-    expect(find.text('Your note: the twist'), findsOneWidget);
+    expect(find.text('Note: the twist'), findsOneWidget);
     expect(find.textContaining("Couldn't read"), findsNothing);
   });
 

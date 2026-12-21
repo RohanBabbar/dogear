@@ -1,26 +1,35 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../services/cover_cache.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 
 /// Book cover image, or a coloured placeholder with the title when there's
 /// no cover URL, no internet, or the image fails to load.
+///
+/// With a [bookId], the copy saved on the phone (CoverCache) is used first:
+/// it shows instantly and offline. Without one (books not saved yet, e.g.
+/// title search results) the cover comes from [coverUrl] as before.
 class BookCover extends StatelessWidget {
   final String? coverUrl;
   final String title;
   final double width;
+  final int? bookId;
 
   const BookCover({
     super.key,
     required this.coverUrl,
     required this.title,
     this.width = 56,
+    this.bookId,
   });
 
   @override
   Widget build(BuildContext context) {
     final height = width * 1.5; // typical book proportions
-    final url = coverUrl;
+    final cached = CoverCache.cachedFile(bookId);
     // Decorative: the title is always shown as text next to the cover, so
     // screen readers would otherwise read it twice.
     return ExcludeSemantics(
@@ -29,23 +38,43 @@ class BookCover extends StatelessWidget {
         child: SizedBox(
           width: width,
           height: height,
-          child: url == null || url.isEmpty
-              ? _placeholder(context)
-              : Image.network(
-                  url,
+          child: cached == null
+              ? _network(context)
+              : Image.file(
+                  cached,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, _, _) => _placeholder(context),
-                  // Show the placeholder until the first frame arrives, so
-                  // slow networks show the title instead of an empty box.
-                  frameBuilder: (context, child, frame, wasSyncLoaded) =>
-                      (frame == null && !wasSyncLoaded)
-                      ? _placeholder(context)
-                      : child,
+                  // A saved file that won't decode (corrupt): delete it so
+                  // the next refresh downloads it again; use the network now.
+                  errorBuilder: (context, _, _) {
+                    unawaited(CoverCache.discard(bookId!));
+                    return _network(context);
+                  },
+                  frameBuilder: _untilLoaded,
                 ),
         ),
       ),
     );
   }
+
+  Widget _network(BuildContext context) {
+    final url = coverUrl;
+    if (url == null || url.isEmpty) return _placeholder(context);
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      errorBuilder: (context, _, _) => _placeholder(context),
+      frameBuilder: _untilLoaded,
+    );
+  }
+
+  // Show the placeholder until the first frame arrives, so slow networks
+  // show the title instead of an empty box.
+  Widget _untilLoaded(
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool wasSyncLoaded,
+  ) => (frame == null && !wasSyncLoaded) ? _placeholder(context) : child;
 
   Widget _placeholder(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

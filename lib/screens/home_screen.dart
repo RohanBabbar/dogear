@@ -165,7 +165,11 @@ class _BookTile extends StatelessWidget {
           padding: const EdgeInsets.all(Space.lg),
           child: Row(
             children: [
-              BookCover(coverUrl: book.coverUrl, title: book.title),
+              BookCover(
+                coverUrl: book.coverUrl,
+                title: book.title,
+                bookId: book.id,
+              ),
               const SizedBox(width: Space.lg),
               Expanded(
                 child: Column(

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/app_database.dart';
 import 'screens/book_detail_screen.dart';
 import 'screens/home_screen.dart';
+import 'services/cover_cache.dart';
 import 'services/home_widget_service.dart';
 import 'theme/app_theme.dart';
 import 'theme/font_licences.dart';
@@ -14,6 +15,8 @@ Future<void> main() async {
   // Required before using plugins (sqflite) ahead of runApp().
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicences();
+  // Lets covers be read from disk synchronously while screens build.
+  await CoverCache.init();
   // Open the DB (and create the device id on first launch) before any
   // screen tries to read from it.
   await AppDatabase.open();

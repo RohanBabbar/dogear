@@ -48,7 +48,7 @@ Flutter app (Dart)                                         Android (Kotlin/XML)
    still catches the bug.
 2. **A serif "117" read as `II7`.** The fix maps I/l/| → 1 only in short tokens that already contain a real digit, so the word "I"
    never becomes page 1.
-3. **The widget can't load a URL or run Flutter.** Covers are cached to local files when a book is added and decoded downsampled
+3. **The widget can't load a URL or run Flutter.** Covers are cached to local files (`CoverCache`) and decoded downsampled
    in Kotlin, because a too-large bitmap makes the widget update fail silently. Dark mode uses `values-night` colours.
    Widget taps after `force-stop` do nothing, which is an emulator testing artifact (use `am kill`).
 4. **Release-only failures:** a missing INTERNET permission (Flutter adds it only to debug builds), and R8 failing on ML Kit's
@@ -181,10 +181,21 @@ tap ─> PendingIntent pagesnap://book?id=N ─> MainActivity ─> HomeWidget.la
 - **Why native views:** a widget is drawn by the launcher process, not our app, from a description of plain Android views
   (`RemoteViews`: TextView, ImageView, ProgressBar, LinearLayout…). Flutter can't run there, so all logic stays in Dart and the
   Kotlin class just fills in fields. Keys shared between the two: `book_id, title, pages, progress, left_off, note, cover_path`.
-- **Covers:** RemoteViews can't download a URL, so `CoverCache` saves `<app docs>/covers/<id>.jpg` when a book is added (and on
-  app start for older books; deleted with the book). Kotlin decodes it downsampled to ≤ 300 px tall, because widget bitmaps travel
-  to the launcher over IPC with a size cap and an oversize one makes the update silently fail.
-  Open Library returns a 1×1 GIF for "no cover", so files < 1 KB are ignored → title placeholder.
+- **Covers:** RemoteViews can't download a URL, so `CoverCache` saves `<app docs>/covers/<id>.jpg`. Kotlin decodes it
+  downsampled to ≤ 300 px tall, because widget bitmaps travel to the launcher over IPC with a size cap and an oversize one makes
+  the update silently fail. Open Library returns a 1×1 GIF for "no cover", so files < 1 KB are ignored → title placeholder.
+  - **Correction (cover-cache fix):** these notes used to say covers were saved "when a book is added". Not true: until this fix
+    only the widget's current book was ever saved, and the app itself never read the file. Flutter's `Image.network` cache is
+    in memory only, so every cold start re-downloaded every cover and Home (the first screen) showed title placeholders for
+    a few seconds, and always when offline.
+  - **Now:** every widget refresh (app start + every change) runs `CoverCache.ensureAll` in the background, which saves each
+    book's cover once. `BookCover(bookId: …)` on Home and Book detail shows the saved file first (instant, offline) and falls
+    back to the network. Title search / Confirm book have no saved book yet, so they still use the network.
+  - **Details:** one shared download per book (in-flight map, no duplicates); written to `.tmp` then renamed (an app killed
+    mid-write can't leave a half cover); image signature checked (an HTML error page isn't saved as a cover); a file that won't
+    decode is deleted and downloaded again; offline / 5xx are retried next refresh; a definite "no cover" (404 / tiny GIF) is
+    remembered with a `<id>.none` marker so it isn't asked again every launch; deleting a book removes all of it, and a
+    download finishing after the delete isn't written back.
 - **Dark mode:** colours in `res/values/widget_colors.xml` + `res/values-night/`; the launcher picks the right set automatically.
 - **No timer** (`updatePeriodMillis=0`): the app pushes updates on every data change, so nothing wakes the phone periodically.
 - **One place to notify** (`LibraryChanged`): every mutation calls it, so the widget and Home can't go stale, including when a
@@ -296,7 +307,7 @@ page 66 auto-detected → same "Where you left off" text as debug, widget added 
 | `sqflite` (raw SQL) over `drift` | No code generation step, SQL is readable, 3 small tables | Manual `toMap/fromMap`; no compile-time query checking |
 | Device UUID stored in SQLite (`app_meta` table) | Avoids an extra package (`shared_preferences`) | — |
 | "Pick from gallery" next to every camera action (barcode + page snap) | Development happens on an emulator (developer has an iPhone); dragging a test photo onto the emulator puts it in the gallery. Barcode-from-file uses `MobileScannerController.analyzeImage(path)`, page photos go through the same OCR path either way | One extra button per screen; also genuinely useful for real users (photo taken earlier) |
-| Cover shown via `Image.network` with text placeholder fallback | Zero extra code/storage; offline or missing covers still look fine | Fetches cover images from Google/Open Library (part of book lookup). **Day 2 note:** the home-screen widget is native Android and can't load a URL itself; will need to download the cover to a local file then |
+| Cover shown via `Image.network` with text placeholder fallback | Zero extra code/storage; offline or missing covers still look fine | Fetches cover images from Google/Open Library (part of book lookup). **Later:** replaced by saved local files first, network second (see Home-screen widget → Covers) |
 | Debug-only "add sample books" button (`kDebugMode`) | Lets the Home screen be tested before Add book exists | Compiled out of release builds |
 | No Google Books API key (decided: keyless Google + Open Library) | Spec has no key; Open Library fallback works; nothing to configure for friends | Google's keyless daily quota is shared by everyone and was already exhausted (HTTP 429) during testing, so in practice Open Library answers most lookups. **Upgrade path if lookups start failing:** a free Google Books API key restricted (in Google Cloud Console) to Android apps with package `com.rohanbabbar.pagesnap` + our signing-cert SHA-1, sent as `&key=…`. It ships inside the APK, so restriction is what stops abuse; it is not a secret like the Anthropic key |
 | Scanner awaits the confirm screen then pops itself (not `pushReplacement`) | Home does `await push(Scanner)` then reloads; `pushReplacement` completes that await when Confirm *opens*, so Home reloaded before the save | Slightly more code than `pushReplacement` |
@@ -331,6 +342,9 @@ page 66 auto-detected → same "Where you left off" text as debug, widget added 
   `emulator -avd Pixel_9_API_37 -dns-server 8.8.8.8,1.1.1.1`.
 - **Home didn't show a newly added book** until restart: see `pushReplacement` row above.
 - Covers showed an empty box while loading on slow networks → `Image.network(frameBuilder: …)` shows the title placeholder until loaded.
+- **Cover-cache bugs caught by unit tests before reaching the app:** (a) `whenComplete(() => map.remove(id))` returns the removed
+  Future, and `whenComplete` waits for a returned Future, so every download waited on itself forever (fix: block body);
+  (b) `map[id] != epoch` compared `null` with `0` for a never-deleted book, so every download was thrown away (fix: `?? 0`).
 - Gallery picks: `image_picker` returns a temp *copy*; we delete it after decoding (never keep photos). Original in gallery untouched.
 - **Photos left in app cache** (found by listing `cache/` via `adb shell run-as`): (a) image_picker copies gallery picks into
   `cache/<uuid>/` folders, so deleting the file left empty folders; (b) with `maxWidth` set it returns a *scaled* copy and keeps

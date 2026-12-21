@@ -23,7 +23,7 @@ class LeftOffCard extends StatelessWidget {
     if (s == null) {
       body = [
         Text(
-          'Snap the page you stopped on to see it here.',
+          'Snap a page to see where you left off.',
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
       ];
@@ -38,7 +38,7 @@ class LeftOffCard extends StatelessWidget {
           Text('“$snippet”', style: EditorialText.of(context).quote),
         if (snippet != null && hasNote) const SizedBox(height: Space.sm),
         if (hasNote)
-          Text('Your note: $note', style: theme.textTheme.bodyMedium),
+          Text('Note: $note', style: theme.textTheme.bodyMedium),
         if (snippet == null && !hasNote)
           Text(
             'You stopped on p. ${s.page}.',
